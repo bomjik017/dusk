@@ -10,8 +10,8 @@ import subprocess
 import urllib.request
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse, Response
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, Response, StreamingResponse, FileResponse
 from pydantic import BaseModel
 from dotenv import load_dotenv
 from ytmusicapi import YTMusic
@@ -19,7 +19,12 @@ import yt_dlp
 import spotipy
 from spotipy.oauth2 import SpotifyClientCredentials
 
-APP_VERSION = "0.1.0"
+try:
+    from pypresence import Presence
+except Exception:
+    Presence = None
+
+APP_VERSION = "0.2.0"
 
 
 def resource_path(filename: str) -> str:
@@ -29,6 +34,10 @@ def resource_path(filename: str) -> str:
 
 APP_DATA_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "Dusk")
 os.makedirs(APP_DATA_DIR, exist_ok=True)
+LOCAL_DIR = os.path.join(APP_DATA_DIR, "local")
+os.makedirs(LOCAL_DIR, exist_ok=True)
+CACHE_DIR = os.path.join(APP_DATA_DIR, "cache")
+os.makedirs(CACHE_DIR, exist_ok=True)
 ENV_PATH = os.path.join(APP_DATA_DIR, ".env")
 
 if not os.path.exists(ENV_PATH) and os.path.exists(".env"):
@@ -45,15 +54,38 @@ CACHE_TTL = 1800
 sp = None
 sc_oauth_token = ""
 github_repo = ""
+discord_client_id = ""
+
+_rpc_lock = threading.Lock()
+_rpc_client = None
+_rpc_connected_id = ""
+
+
+def close_discord_rpc():
+    global _rpc_client, _rpc_connected_id
+    with _rpc_lock:
+        if _rpc_client:
+            try:
+                _rpc_client.clear()
+                _rpc_client.close()
+            except Exception:
+                pass
+        _rpc_client = None
+        _rpc_connected_id = ""
 
 
 def init_integrations():
-    global sp, sc_oauth_token, github_repo
+    global sp, sc_oauth_token, github_repo, discord_client_id
     load_dotenv(ENV_PATH, override=True)
     sp_id = (os.getenv("SPOTIPY_CLIENT_ID") or "").strip()
     sp_secret = (os.getenv("SPOTIPY_CLIENT_SECRET") or "").strip()
     sc_oauth_token = (os.getenv("SOUNDCLOUD_OAUTH_TOKEN") or "").strip()
     github_repo = (os.getenv("GITHUB_REPO") or "").strip()
+    new_discord_id = (os.getenv("DISCORD_CLIENT_ID") or "").strip()
+
+    if new_discord_id != discord_client_id:
+        close_discord_rpc()
+    discord_client_id = new_discord_id
 
     sp = None
     if sp_id and sp_secret:
@@ -100,16 +132,43 @@ class IntegrationsUpdate(BaseModel):
     spotify_client_secret: str | None = None
     soundcloud_token: str | None = None
     github_repo: str | None = None
+    discord_client_id: str | None = None
 
 
 class InstallUpdatePayload(BaseModel):
     download_url: str
     filename: str = "Dusk_Setup.exe"
 
+class CacheDownloadPayload(BaseModel):
+    cache_key: str
+    video_id: str | None = None
+    sc_url: str | None = None
+    query: str | None = None
+
+class ImportUrlPayload(BaseModel):
+    url: str
+
+
+class DiscordUpdatePayload(BaseModel):
+    enabled: bool = True
+    playing: bool = False
+    title: str = ""
+    artist: str = ""
+    cover: str = ""
+    duration: float = 0.0
+    position: float = 0.0
+
 
 def parse_version(v: str):
     nums = re.findall(r"\d+", v or "0")
     return tuple(int(x) for x in nums[:3]) if nums else (0,)
+
+
+def format_duration_sec(sec: int | float | None) -> str:
+    if not sec or sec <= 0:
+        return ""
+    s = int(sec)
+    return f"{s // 60}:{s % 60:02d}"
 
 
 AI_REGEX = re.compile(
@@ -134,7 +193,7 @@ def format_yt_tracks(items, filter_ai: bool = False):
         if not vid:
             continue
         title = item.get("title", "Без названия")
-        artists = ", ".join([a["name"] for a in item.get("artists", [])]) or "Неизвестен"
+        artists = ", ".join([a["name"] for a in item.get("artists", []) if a.get("name")]) or "Неизвестен"
         album_obj = item.get("album")
         album_name = album_obj.get("name", "") if isinstance(album_obj, dict) else ""
         video_type = item.get("videoType", "")
@@ -175,8 +234,6 @@ def search_soundcloud(q: str, limit: int = 6):
                 url = e.get("url") or e.get("webpage_url")
                 if not url:
                     continue
-                dur_sec = int(e.get("duration") or 0)
-                dur = f"{dur_sec // 60}:{dur_sec % 60:02d}" if dur_sec else ""
                 thumbs = e.get("thumbnails") or []
                 cover = e.get("thumbnail") or (thumbs[-1]["url"] if thumbs else "")
                 tracks.append({
@@ -184,7 +241,7 @@ def search_soundcloud(q: str, limit: int = 6):
                     "sc_url": url,
                     "title": e.get("title") or "Без названия",
                     "artist": e.get("uploader") or "SoundCloud",
-                    "duration": dur,
+                    "duration": format_duration_sec(e.get("duration")),
                     "cover": cover,
                     "source": "SoundCloud"
                 })
@@ -202,14 +259,12 @@ def search_spotify(q: str, limit: int = 6):
         for t in sp_res["tracks"]["items"]:
             artists = ", ".join([a["name"] for a in t["artists"]])
             cover = t["album"]["images"][0]["url"] if t["album"]["images"] else ""
-            ms = t.get("duration_ms", 0) // 1000
-            dur = f"{ms // 60}:{ms % 60:02d}" if ms else ""
             tracks.append({
                 "id": None,
                 "sc_url": None,
                 "title": t["name"],
                 "artist": artists,
-                "duration": dur,
+                "duration": format_duration_sec((t.get("duration_ms") or 0) // 1000),
                 "cover": cover,
                 "source": "Spotify"
             })
@@ -232,6 +287,8 @@ def get_integrations_status():
         "spotify_client_id": os.getenv("SPOTIPY_CLIENT_ID") or "",
         "soundcloud_has_token": bool(sc_oauth_token),
         "github_repo": github_repo,
+        "discord_client_id": discord_client_id,
+        "discord_available": Presence is not None,
     }
 
 
@@ -246,6 +303,8 @@ def update_integrations(payload: IntegrationsUpdate):
         updates["SOUNDCLOUD_OAUTH_TOKEN"] = payload.soundcloud_token.strip()
     if payload.github_repo is not None:
         updates["GITHUB_REPO"] = payload.github_repo.strip().strip("/")
+    if payload.discord_client_id is not None:
+        updates["DISCORD_CLIENT_ID"] = payload.discord_client_id.strip()
 
     if updates:
         save_env_values(updates)
@@ -264,7 +323,60 @@ def update_integrations(payload: IntegrationsUpdate):
         "spotify_connected": spotify_ok,
         "soundcloud_has_token": bool(sc_oauth_token),
         "github_repo": github_repo,
+        "discord_client_id": discord_client_id,
     }
+
+
+def _update_discord_worker(payload: DiscordUpdatePayload):
+    global _rpc_client, _rpc_connected_id
+    if Presence is None or not discord_client_id or not payload.enabled or not payload.title:
+        close_discord_rpc()
+        return
+
+    with _rpc_lock:
+        try:
+            if _rpc_client is None or _rpc_connected_id != discord_client_id:
+                if _rpc_client:
+                    try:
+                        _rpc_client.close()
+                    except Exception:
+                        pass
+                client = Presence(discord_client_id)
+                client.connect()
+                _rpc_client = client
+                _rpc_connected_id = discord_client_id
+
+            details = payload.title[:125]
+            artist_text = (payload.artist or "Dusk")[:110]
+            state = artist_text if payload.playing else f"На паузе • {artist_text}"
+            kwargs = {
+                "details": details,
+                "state": state[:125],
+                "large_text": "Dusk",
+            }
+            if payload.cover and payload.cover.startswith(("http://", "https://")):
+                kwargs["large_image"] = payload.cover
+            if payload.playing and payload.duration > 1:
+                now = int(time.time())
+                start_ts = max(0, now - int(payload.position))
+                kwargs["start"] = start_ts
+                kwargs["end"] = start_ts + int(payload.duration)
+
+            _rpc_client.update(**kwargs)
+        except Exception:
+            try:
+                if _rpc_client:
+                    _rpc_client.close()
+            except Exception:
+                pass
+            _rpc_client = None
+            _rpc_connected_id = ""
+
+
+@app.post("/api/discord/update")
+def discord_update(payload: DiscordUpdatePayload):
+    threading.Thread(target=_update_discord_worker, args=(payload,), daemon=True).start()
+    return {"ok": True}
 
 
 @app.get("/api/update/check")
@@ -335,6 +447,352 @@ def img_proxy(url: str):
         raise HTTPException(status_code=404, detail="Image unavailable")
 
 
+@app.get("/api/audio_proxy")
+def audio_proxy(url: str, request: Request):
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="Invalid URL")
+
+    headers = {"User-Agent": "Mozilla/5.0"}
+    range_hdr = request.headers.get("range")
+    if range_hdr:
+        headers["Range"] = range_hdr
+
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        upstream = urllib.request.urlopen(req, timeout=15)
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Audio proxy error: {e}")
+
+    resp_headers = {
+        "Access-Control-Allow-Origin": "*",
+        "Accept-Ranges": "bytes",
+    }
+    for h in ("Content-Length", "Content-Range"):
+        val = upstream.headers.get(h)
+        if val:
+            resp_headers[h] = val
+
+    media_type = upstream.headers.get("Content-Type", "audio/mp4")
+    status_code = getattr(upstream, "status", 200)
+
+    def stream_chunks():
+        try:
+            while True:
+                chunk = upstream.read(65536)
+                if not chunk:
+                    break
+                yield chunk
+        finally:
+            try:
+                upstream.close()
+            except Exception:
+                pass
+
+    return StreamingResponse(
+        stream_chunks(),
+        status_code=status_code,
+        headers=resp_headers,
+        media_type=media_type,
+    )
+
+
+def import_spotify_playlist(playlist_id: str):
+    # 1. Через официальный Spotipy, если подключён
+    if sp is not None:
+        try:
+            pl = sp.playlist(playlist_id)
+            name = pl.get("name") or "Spotify Плейлист"
+            tracks = []
+            results = pl.get("tracks") or {}
+            while results and len(tracks) < 200:
+                for item in (results.get("items") or []):
+                    t = item.get("track")
+                    if not t or not t.get("name"):
+                        continue
+                    artists = ", ".join([a["name"] for a in (t.get("artists") or []) if a.get("name")]) or "Spotify"
+                    imgs = (t.get("album") or {}).get("images") or []
+                    tracks.append({
+                        "id": None,
+                        "sc_url": None,
+                        "title": t["name"],
+                        "artist": artists,
+                        "duration": format_duration_sec((t.get("duration_ms") or 0) // 1000),
+                        "cover": imgs[0]["url"] if imgs else "",
+                        "source": "Spotify"
+                    })
+                results = sp.next(results) if results.get("next") else None
+            if tracks:
+                return name, tracks
+        except Exception:
+            pass
+
+    # 2. Без ключей — через публичную embed-страницу Spotify
+    embed_url = f"https://open.spotify.com/embed/playlist/{playlist_id}"
+    req = urllib.request.Request(embed_url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        html = resp.read().decode("utf-8", errors="ignore")
+
+    m = re.search(r'<script id="__NEXT_DATA__" type="application/json">(.*?)</script>', html, re.DOTALL)
+    if not m:
+        raise HTTPException(status_code=422, detail="Плейлист Spotify приватный или недоступен. Сделай его публичным.")
+
+    data = json.loads(m.group(1))
+    entity = (
+        data.get("props", {})
+        .get("pageProps", {})
+        .get("state", {})
+        .get("data", {})
+        .get("entity", {})
+    )
+    name = entity.get("name") or entity.get("title") or "Spotify Плейлист"
+    sources = (entity.get("coverArt") or {}).get("sources") or []
+    fallback_cover = sources[0].get("url", "") if sources else ""
+
+    tracks = []
+    for item in (entity.get("trackList") or []):
+        title = item.get("title")
+        if not title:
+            continue
+        artist = item.get("subtitle") or "Spotify"
+        tracks.append({
+            "id": None,
+            "sc_url": None,
+            "title": title,
+            "artist": artist,
+            "duration": format_duration_sec((item.get("duration") or 0) // 1000),
+            "cover": fallback_cover,
+            "source": "Spotify"
+        })
+
+    if not tracks:
+        raise HTTPException(status_code=422, detail="Не удалось получить треки из плейлиста Spotify.")
+    return name, tracks
+
+
+def import_yt_playlist(url: str):
+    m = re.search(r"[?&]list=([a-zA-Z0-9_-]+)", url)
+    if m:
+        pl_id = m.group(1)
+        try:
+            pl = ytmusic.get_playlist(pl_id, limit=200)
+            name = pl.get("title") or "YT Music Плейлист"
+            tracks = format_yt_tracks(pl.get("tracks") or [], filter_ai=False)
+            if tracks:
+                return name, tracks
+        except Exception:
+            pass
+
+    ydl_opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "extract_flat": True,
+        "skip_download": True,
+        "playlistend": 200,
+        "socket_timeout": 12,
+    }
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+        name = info.get("title") or "YouTube Плейлист"
+        tracks = []
+        for e in (info.get("entries") or []):
+            vid = e.get("id")
+            if not vid:
+                continue
+            thumbs = e.get("thumbnails") or []
+            cover = e.get("thumbnail") or (thumbs[-1]["url"] if thumbs else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg")
+            tracks.append({
+                "id": vid,
+                "sc_url": None,
+                "title": e.get("title") or "Без названия",
+                "artist": e.get("uploader") or e.get("channel") or "YouTube",
+                "duration": format_duration_sec(e.get("duration")),
+                "cover": cover,
+                "source": "YT Music"
+            })
+        if not tracks:
+            raise HTTPException(status_code=422, detail="Плейлист пуст или закрыт настройками приватности.")
+        return name, tracks
+
+
+def import_soundcloud_playlist(url: str):
+    ydl_opts = {
+        "quiet": True,
+        "no_warnings": True,
+        "extract_flat": True,
+        "skip_download": True,
+        "playlistend": 200,
+        "socket_timeout": 12,
+    }
+    if sc_oauth_token:
+        ydl_opts["http_headers"] = {"Cookie": f"oauth_token={sc_oauth_token}"}
+
+    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        info = ydl.extract_info(url, download=False)
+        name = info.get("title") or "SoundCloud Плейлист"
+        entries = info.get("entries") or ([info] if info.get("webpage_url") else [])
+        tracks = []
+        for e in entries:
+            track_url = e.get("url") or e.get("webpage_url")
+            if not track_url:
+                continue
+            thumbs = e.get("thumbnails") or []
+            cover = e.get("thumbnail") or (thumbs[-1]["url"] if thumbs else "")
+            tracks.append({
+                "id": None,
+                "sc_url": track_url,
+                "title": e.get("title") or "Без названия",
+                "artist": e.get("uploader") or "SoundCloud",
+                "duration": format_duration_sec(e.get("duration")),
+                "cover": cover,
+                "source": "SoundCloud"
+            })
+        if not tracks:
+            raise HTTPException(status_code=422, detail="Не удалось получить треки SoundCloud. Проверь, что плейлист открыт.")
+        return name, tracks
+
+
+@app.post("/api/import/url")
+def import_playlist_url(payload: ImportUrlPayload):
+    url = (payload.url or "").strip()
+    if not url.startswith(("http://", "https://")):
+        raise HTTPException(status_code=400, detail="Вставь полную ссылку, начинающуюся с https://")
+
+    try:
+        sp_match = re.search(r"spotify\.com/(?:intl-[a-z]+/)?playlist/([a-zA-Z0-9]+)", url)
+        if sp_match:
+            name, tracks = import_spotify_playlist(sp_match.group(1))
+            return {"name": name, "source": "Spotify", "tracks": tracks}
+
+        if "youtube.com" in url or "youtu.be" in url:
+            name, tracks = import_yt_playlist(url)
+            return {"name": name, "source": "YT Music", "tracks": tracks}
+
+        if "soundcloud.com" in url or "on.soundcloud.com" in url:
+            name, tracks = import_soundcloud_playlist(url)
+            return {"name": name, "source": "SoundCloud", "tracks": tracks}
+
+        raise HTTPException(status_code=400, detail="Поддерживаются ссылки Spotify, YouTube Music и SoundCloud.")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка импорта: {e}")
+
+@app.post("/api/local/upload")
+async def upload_local_audio(request: Request, filename: str):
+    safe = re.sub(r'[\\/:*?"<>|]+', "_", os.path.basename(filename)).strip()
+    if not safe:
+        raise HTTPException(status_code=400, detail="Некорректное имя файла")
+    target = os.path.join(LOCAL_DIR, safe)
+    data = await request.body()
+    if not data:
+        raise HTTPException(status_code=400, detail="Пустой файл")
+    with open(target, "wb") as f:
+        f.write(data)
+    return {"filename": safe}
+
+
+@app.get("/api/local/file/{filename}")
+def serve_local_audio(filename: str):
+    safe = os.path.basename(filename)
+    target = os.path.join(LOCAL_DIR, safe)
+    if not os.path.exists(target):
+        raise HTTPException(status_code=404, detail="Локальный файл не найден")
+    return FileResponse(target)
+
+@app.get("/api/cache/list")
+def list_offline_cache():
+    files = {}
+    for name in os.listdir(CACHE_DIR):
+        path = os.path.join(CACHE_DIR, name)
+        if os.path.isfile(path) and not name.endswith(".part"):
+            stem = os.path.splitext(name)[0]
+            files[stem] = name
+    return {"files": files}
+
+
+@app.post("/api/cache/download")
+def download_to_cache(payload: CacheDownloadPayload):
+    safe_key = re.sub(r"[^a-zA-Z0-9_-]", "_", payload.cache_key or "")[:80]
+    if not safe_key:
+        raise HTTPException(status_code=400, detail="Некорректный ключ кэша")
+
+    for name in os.listdir(CACHE_DIR):
+        if os.path.splitext(name)[0] == safe_key and not name.endswith(".part"):
+            return {"key": safe_key, "filename": name, "already": True}
+
+    target_url = None
+    is_sc = False
+    if payload.sc_url:
+        target_url = payload.sc_url
+        is_sc = True
+    elif payload.video_id:
+        target_url = f"https://www.youtube.com/watch?v={payload.video_id}"
+    elif payload.query:
+        res = ytmusic.search(payload.query, filter="songs", limit=1) or ytmusic.search(payload.query, filter="videos", limit=1)
+        if res:
+            target_url = f"https://www.youtube.com/watch?v={res[0]['videoId']}"
+
+    if not target_url:
+        raise HTTPException(status_code=404, detail="Не удалось найти источник для скачивания")
+
+    ydl_opts = {
+        "format": "bestaudio[ext=m4a]/bestaudio/best",
+        "outtmpl": os.path.join(CACHE_DIR, f"{safe_key}.%(ext)s"),
+        "quiet": True,
+        "no_warnings": True,
+        "noplaylist": True,
+        "socket_timeout": 15,
+    }
+    if is_sc and sc_oauth_token:
+        ydl_opts["http_headers"] = {"Cookie": f"oauth_token={sc_oauth_token}"}
+
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            ydl.download([target_url])
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ошибка скачивания: {e}")
+
+    for name in os.listdir(CACHE_DIR):
+        if os.path.splitext(name)[0] == safe_key and not name.endswith(".part"):
+            return {"key": safe_key, "filename": name, "already": False}
+
+    raise HTTPException(status_code=500, detail="Файл не сохранился в кэш")
+
+
+@app.get("/api/cache/file/{filename}")
+def serve_cache_audio(filename: str):
+    safe = os.path.basename(filename)
+    target = os.path.join(CACHE_DIR, safe)
+    if not os.path.exists(target):
+        raise HTTPException(status_code=404, detail="Кэш-файл не найден")
+    return FileResponse(target)
+
+
+@app.delete("/api/cache/item/{cache_key}")
+def delete_cache_item(cache_key: str):
+    safe_key = re.sub(r"[^a-zA-Z0-9_-]", "_", cache_key or "")[:80]
+    removed = 0
+    for name in os.listdir(CACHE_DIR):
+        if os.path.splitext(name)[0] == safe_key:
+            try:
+                os.remove(os.path.join(CACHE_DIR, name))
+                removed += 1
+            except Exception:
+                pass
+    return {"removed": removed}
+
+
+@app.delete("/api/cache/clear")
+def clear_offline_cache():
+    removed = 0
+    for name in os.listdir(CACHE_DIR):
+        try:
+            os.remove(os.path.join(CACHE_DIR, name))
+            removed += 1
+        except Exception:
+            pass
+    return {"removed": removed}
+
 @app.get("/api/home")
 def home_feed():
     try:
@@ -385,7 +843,7 @@ def track_radio(video_id: str = None, query: str = None):
 
 
 @app.get("/api/lyrics")
-def get_lyrics(video_id: str = None, title: str = None, artist: str = None):
+def get_lyrics(video_id: str = None, title: str = None, artist: str = None, duration: float = None):
     synced = None
     plain = None
 
@@ -400,12 +858,20 @@ def get_lyrics(video_id: str = None, title: str = None, artist: str = None):
             )
             with urllib.request.urlopen(req, timeout=5) as resp:
                 items = json.loads(resp.read().decode("utf-8"))
-                for item in items:
-                    if item.get("syncedLyrics"):
-                        synced = item["syncedLyrics"]
-                        plain = item.get("plainLyrics")
-                        break
-                if not synced and items:
+
+            if items:
+                synced_items = [it for it in items if it.get("syncedLyrics")]
+                if synced_items:
+                    if duration and duration > 0:
+                        synced_items.sort(
+                            key=lambda it: abs(float(it.get("duration") or 0) - duration)
+                        )
+                    best = synced_items[0]
+                    synced = best["syncedLyrics"]
+                    plain = best.get("plainLyrics")
+                else:
+                    if duration and duration > 0:
+                        items.sort(key=lambda it: abs(float(it.get("duration") or 0) - duration))
                     plain = items[0].get("plainLyrics")
         except Exception:
             pass

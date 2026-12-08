@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8F3B4A12-9C7E-4D5A-B210-6E9F1C2A3B4D}
 AppName=Dusk
-AppVersion=0.1.0
+AppVersion=0.2.0
 DefaultDirName={autopf}\Dusk
 DefaultGroupName=Dusk
 OutputDir=release
@@ -21,7 +21,7 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Дополнительно:"
 
 [Files]
-Source: "dist\Dusk.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "dist\Dusk\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\Dusk"; Filename: "{app}\Dusk.exe"
