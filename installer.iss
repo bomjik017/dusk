@@ -1,0 +1,31 @@
+[Setup]
+AppId={{8F3B4A12-9C7E-4D5A-B210-6E9F1C2A3B4D}
+AppName=Dusk
+AppVersion=0.1.0
+DefaultDirName={autopf}\Dusk
+DefaultGroupName=Dusk
+OutputDir=release
+OutputBaseFilename=Dusk_Setup
+Compression=lzma
+SolidCompression=yes
+PrivilegesRequired=lowest
+CloseApplications=yes
+RestartApplications=yes
+SetupIconFile=dusk.ico
+UninstallDisplayIcon={app}\Dusk.exe
+
+[Languages]
+Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Дополнительно:"
+
+[Files]
+Source: "dist\Dusk.exe"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\Dusk"; Filename: "{app}\Dusk.exe"
+Name: "{autodesktop}\Dusk"; Filename: "{app}\Dusk.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\Dusk.exe"; Description: "Запустить Dusk"; Flags: nowait postinstall skipifsilent
