@@ -1,7 +1,7 @@
 [Setup]
 AppId={{8F3B4A12-9C7E-4D5A-B210-6E9F1C2A3B4D}
 AppName=Dusk
-AppVersion=0.2.1
+AppVersion=0.4.1
 DefaultDirName={autopf}\Dusk
 DefaultGroupName=Dusk
 OutputDir=release

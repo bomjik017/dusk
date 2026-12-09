@@ -21,7 +21,7 @@ try:
 except Exception:
     Presence = None
 
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 
 
 def resource_path(filename: str) -> str:
@@ -523,15 +523,19 @@ def list_releases():
 
 
 @app.post("/api/update/install")
-def install_update(payload: InstallUpdatePayload):
-    if not payload.download_url.startswith("https://github.com/"):
+async def install_update(request: Request):
+    data = await request.json()
+    download_url = (data.get("download_url") or "").strip()
+    filename = (data.get("filename") or "Dusk_update.zip").strip()
+
+    if not download_url.startswith("https://github.com/"):
         raise HTTPException(status_code=400, detail="Разрешены загрузки только с github.com")
 
-    safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", payload.filename)
+    safe_name = re.sub(r"[^a-zA-Z0-9._-]", "_", filename)
     target = os.path.join(tempfile.gettempdir(), safe_name)
 
     try:
-        req = urllib.request.Request(payload.download_url, headers={"User-Agent": f"Dusk/{APP_VERSION}"})
+        req = urllib.request.Request(download_url, headers={"User-Agent": f"Dusk/{APP_VERSION}"})
         with urllib.request.urlopen(req, timeout=90) as resp, open(target, "wb") as out:
             shutil.copyfileobj(resp, out)
 
