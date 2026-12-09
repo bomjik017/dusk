@@ -1,22 +1,80 @@
 import ctypes
 import ctypes.wintypes
+import io
+import json
+import sys
 import os
-import time
+import queue
+import re
 import threading
+import time
 import urllib.request
 import uvicorn
 import webview
+
 from app import app, APP_DATA_DIR, resource_path, close_discord_rpc
 
 try:
+    import tkinter as tk
+except Exception:
+    tk = None
+
+try:
     import pystray
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageDraw, ImageTk
 except Exception:
     pystray = None
     Image = None
+    ImageDraw = None
+    ImageTk = None
 
 HOST = "127.0.0.1"
 PORT = 18765
+WINDOW_STATE_PATH = os.path.join(APP_DATA_DIR, "window_state.json")
+_INSTANCE_MUTEX = None
+
+
+def acquire_single_instance():
+    global _INSTANCE_MUTEX
+    kernel32 = ctypes.windll.kernel32
+    _INSTANCE_MUTEX = kernel32.CreateMutexW(None, False, "Local\\DuskMusicPlayer_SingleInstance")
+    if kernel32.GetLastError() == 183:
+        try:
+            req = urllib.request.Request(f"http://{HOST}:{PORT}/api/system/wakeup", method="POST")
+            with urllib.request.urlopen(req, timeout=1.5):
+                pass
+        except Exception:
+            hwnd = ctypes.windll.user32.FindWindowW(None, "Dusk")
+            if hwnd:
+                ctypes.windll.user32.ShowWindow(hwnd, 9)
+                ctypes.windll.user32.SetForegroundWindow(hwnd)
+        sys.exit(0)
+
+
+def load_window_state() -> dict:
+    state = {"width": 1320, "height": 840, "x": None, "y": None, "maximized": False}
+    try:
+        with open(WINDOW_STATE_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        w = int(data.get("width", 1320))
+        h = int(data.get("height", 840))
+        if 640 <= w <= 5000:
+            state["width"] = w
+        if 480 <= h <= 3000:
+            state["height"] = h
+        state["maximized"] = bool(data.get("maximized", False))
+
+        x, y = data.get("x"), data.get("y")
+        if isinstance(x, int) and isinstance(y, int):
+            u32 = ctypes.windll.user32
+            vx, vy = u32.GetSystemMetrics(76), u32.GetSystemMetrics(77)
+            vw, vh = u32.GetSystemMetrics(78), u32.GetSystemMetrics(79)
+            if vx - 100 <= x <= vx + vw - 160 and vy - 40 <= y <= vy + vh - 120:
+                state["x"] = x
+                state["y"] = y
+    except Exception:
+        pass
+    return state
 
 
 def run_server():
@@ -49,6 +107,295 @@ def load_tray_image():
     return img
 
 
+def _norm_hex(color: str, fallback: str = "#ef4444") -> str:
+    if not color:
+        return fallback
+    c = color.strip()
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", c):
+        return c
+    m = re.match(r"rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)", c)
+    if m:
+        r, g, b = (max(0, min(255, int(x))) for x in m.groups())
+        return f"#{r:02x}{g:02x}{b:02x}"
+    return fallback
+
+
+if pystray is not None:
+    class DuskTrayIcon(pystray.Icon):
+        def __init__(self, *args, on_left=None, on_right=None, **kwargs):
+            super().__init__(*args, **kwargs)
+            self._on_left = on_left
+            self._on_right = on_right
+
+        def _on_notify(self, wparam, lparam):
+            if lparam == 0x0202 and self._on_left:   # WM_LBUTTONUP
+                self._on_left()
+                return 0
+            if lparam == 0x0205 and self._on_right:  # WM_RBUTTONUP
+                self._on_right()
+                return 0
+            return super()._on_notify(wparam, lparam)
+
+
+class TrayWidget:
+    """Компактный тёмный виджет трея в отдельном Tk-потоке (без второго WebView2)."""
+
+    WIDTH = 292
+    HEIGHT = 176
+
+    def __init__(self, api):
+        self.api = api
+        self._q = queue.Queue()
+        self._state = {
+            "title": "Dusk",
+            "artist": "Ничего не играет",
+            "cover": "",
+            "playing": False,
+            "volume": 0.8,
+            "accent": "#ef4444",
+        }
+        self._last_cover_url = None
+        self._shown_at = 0.0
+        self._vol_pct = 80
+        self._accent = "#ef4444"
+        self._photo = None
+        self._fallback_photo = None
+        if tk is not None:
+            threading.Thread(target=self._run, daemon=True).start()
+
+    def show(self):
+        self._q.put(("show", None))
+
+    def hide(self):
+        self._q.put(("hide", None))
+
+    def update_state(self, state: dict):
+        if state:
+            self._q.put(("state", dict(state)))
+
+    def stop(self):
+        self._q.put(("stop", None))
+
+    def _make_placeholder(self):
+        if Image is None or ImageTk is None:
+            return None
+        img = Image.new("RGBA", (46, 46), (20, 23, 34, 255))
+        draw = ImageDraw.Draw(img)
+        draw.ellipse((11, 11, 35, 35), fill=(251, 191, 36, 170))
+        draw.ellipse((18, 8, 39, 29), fill=(20, 23, 34, 255))
+        return ImageTk.PhotoImage(img)
+
+    def _fetch_cover_async(self, url: str):
+        if not url or Image is None or ImageTk is None:
+            self._q.put(("cover", None))
+            return
+
+        def _worker():
+            try:
+                full_url = f"http://{HOST}:{PORT}{url}" if url.startswith("/") else url
+                req = urllib.request.Request(
+                    full_url,
+                    headers={
+                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                        "Referer": "https://music.youtube.com/",
+                    },
+                )
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    data = resp.read()
+                img = Image.open(io.BytesIO(data)).convert("RGBA").resize((46, 46), Image.LANCZOS)
+                self._q.put(("cover", img))
+            except Exception:
+                self._q.put(("cover", None))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _run(self):
+        root = tk.Tk()
+        root.withdraw()
+        root.overrideredirect(True)
+        root.attributes("-topmost", True)
+        root.configure(bg="#242836")
+
+        card = tk.Frame(root, bg="#0b0d13", padx=12, pady=11)
+        card.pack(fill="both", expand=True, padx=1, pady=1)
+
+        # Верх: обложка + текст + кнопки управления
+        top = tk.Frame(card, bg="#0b0d13")
+        top.pack(fill="x")
+
+        self._fallback_photo = self._make_placeholder()
+        cover_lbl = tk.Label(top, bg="#141722", bd=0, image=self._fallback_photo)
+        cover_lbl.pack(side="left")
+
+        ctrls = tk.Frame(top, bg="#0b0d13")
+        ctrls.pack(side="right")
+
+        def make_ctrl(text, cmd, bg="#171a24", fg="#e2e8f0", w=3):
+            b = tk.Button(
+                ctrls, text=text, command=cmd, width=w,
+                bg=bg, fg=fg, activebackground="#242938", activeforeground="#ffffff",
+                bd=0, relief="flat", cursor="hand2", font=("Segoe UI", 10, "bold"), pady=4
+            )
+            b.pack(side="left", padx=2)
+            return b
+
+        make_ctrl("⏮", lambda: self.api.tray_action("prev"))
+        play_btn = make_ctrl("▶", lambda: self.api.tray_action("playPause"), bg=self._accent, fg="#ffffff")
+        make_ctrl("⏭", lambda: self.api.tray_action("next"))
+
+        meta = tk.Frame(top, bg="#0b0d13")
+        meta.pack(side="left", fill="both", expand=True, padx=(10, 6))
+
+        title_lbl = tk.Label(
+            meta, text="Dusk", bg="#0b0d13", fg="#f8fafc",
+            font=("Segoe UI", 10, "bold"), anchor="w"
+        )
+        title_lbl.pack(fill="x", pady=(4, 0))
+
+        artist_lbl = tk.Label(
+            meta, text="Ничего не играет", bg="#0b0d13", fg="#94a3b8",
+            font=("Segoe UI", 9), anchor="w"
+        )
+        artist_lbl.pack(fill="x")
+
+        # Середина: громкость
+        vol_row = tk.Frame(card, bg="#0b0d13")
+        vol_row.pack(fill="x", pady=(12, 10))
+
+        mute_btn = tk.Button(
+            vol_row, text="🔊", command=lambda: self.api.tray_action("mute"),
+            bg="#0b0d13", fg="#94a3b8", activebackground="#0b0d13", activeforeground="#ffffff",
+            bd=0, relief="flat", cursor="hand2", font=("Segoe UI", 9)
+        )
+        mute_btn.pack(side="left")
+
+        slider_w = 196
+        slider = tk.Canvas(vol_row, width=slider_w, height=18, bg="#0b0d13", highlightthickness=0, cursor="hand2")
+        slider.pack(side="left", padx=6)
+
+        vol_val = tk.Label(vol_row, text="80%", width=4, bg="#0b0d13", fg="#94a3b8", font=("Segoe UI", 9), anchor="e")
+        vol_val.pack(side="right")
+
+        def draw_slider(pct):
+            slider.delete("all")
+            pct = max(0, min(100, int(pct)))
+            x = int((pct / 100.0) * (slider_w - 12)) + 6
+            slider.create_line(6, 9, slider_w - 6, 9, fill="#242836", width=4, capstyle="round")
+            if pct > 0:
+                slider.create_line(6, 9, x, 9, fill=self._accent, width=4, capstyle="round")
+            slider.create_oval(x - 5, 4, x + 5, 14, fill=self._accent, outline="#ffffff", width=1)
+            vol_val.config(text=f"{pct}%")
+
+        def on_slider(event):
+            pct = max(0, min(100, int(((event.x - 6) / max(1, slider_w - 12)) * 100)))
+            self._vol_pct = pct
+            draw_slider(pct)
+            self.api.tray_action("volume", pct / 100.0)
+
+        slider.bind("<Button-1>", on_slider)
+        slider.bind("<B1-Motion>", on_slider)
+        draw_slider(self._vol_pct)
+
+        # Низ: кнопки действий
+        actions = tk.Frame(card, bg="#0b0d13")
+        actions.pack(fill="x")
+
+        def make_action(text, cmd, hover="#232838", danger=False):
+            b = tk.Button(
+                actions, text=text, command=cmd,
+                bg="#151822", fg="#fca5a5" if danger else "#e2e8f0",
+                activebackground=hover, activeforeground="#ffffff",
+                bd=0, relief="flat", cursor="hand2", font=("Segoe UI", 9, "bold"), pady=6
+            )
+            b.pack(side="left", fill="x", expand=True, padx=3)
+            b.bind("<Enter>", lambda _e: b.config(bg=hover))
+            b.bind("<Leave>", lambda _e: b.config(bg="#151822"))
+            return b
+
+        make_action("Открыть", lambda: self.api.tray_action("open"))
+        make_action("Мини-плеер", lambda: self.api.tray_action("mini"))
+        make_action("Выход", lambda: self.api.tray_action("quit"), hover="#7f1d1d", danger=True)
+
+        def on_focus_out(_event):
+            if time.time() - self._shown_at > 0.25:
+                root.withdraw()
+
+        root.bind("<FocusOut>", on_focus_out)
+
+        def apply_state(s):
+            self._state.update(s)
+            self._accent = _norm_hex(self._state.get("accent"), self._accent)
+            t = self._state.get("title") or "Dusk"
+            a = self._state.get("artist") or "Ничего не играет"
+            title_lbl.config(text=t if len(t) <= 14 else t[:13] + "…")
+            artist_lbl.config(text=a if len(a) <= 17 else a[:16] + "…")
+            play_btn.config(
+                text="⏸" if self._state.get("playing") else "▶",
+                bg=self._accent,
+                activebackground=self._accent,
+            )
+            if isinstance(self._state.get("volume"), (int, float)):
+                self._vol_pct = int(round(self._state["volume"] * 100))
+                draw_slider(self._vol_pct)
+            cover_url = self._state.get("cover") or ""
+            if cover_url != self._last_cover_url:
+                self._last_cover_url = cover_url
+                self._fetch_cover_async(cover_url)
+
+        def show_near_cursor():
+            pt = ctypes.wintypes.POINT()
+            ctypes.windll.user32.GetCursorPos(ctypes.byref(pt))
+            sw = ctypes.windll.user32.GetSystemMetrics(0)
+            sh = ctypes.windll.user32.GetSystemMetrics(1)
+            w, h = self.WIDTH, self.HEIGHT
+            x = max(8, min(pt.x - w // 2, sw - w - 12))
+            y = max(8, pt.y - h - 14) if pt.y > h + 24 else min(sh - h - 12, pt.y + 14)
+            root.geometry(f"{w}x{h}+{int(x)}+{int(y)}")
+            self._shown_at = time.time()
+            root.deiconify()
+            root.lift()
+            root.update_idletasks()
+            try:
+                hwnd = root.winfo_id()
+                corner = ctypes.c_int(2)
+                ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(corner), ctypes.sizeof(corner))
+                GWL_EXSTYLE = -20
+                WS_EX_TOOLWINDOW = 0x00000080
+                WS_EX_APPWINDOW = 0x00040000
+                style = ctypes.windll.user32.GetWindowLongW(hwnd, GWL_EXSTYLE)
+                ctypes.windll.user32.SetWindowLongW(hwnd, GWL_EXSTYLE, (style | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW)
+                ctypes.windll.user32.SetForegroundWindow(hwnd)
+            except Exception:
+                pass
+            root.focus_force()
+
+        def poll():
+            try:
+                while True:
+                    cmd, payload = self._q.get_nowait()
+                    if cmd == "show":
+                        show_near_cursor()
+                    elif cmd == "hide":
+                        root.withdraw()
+                    elif cmd == "state":
+                        apply_state(payload)
+                    elif cmd == "cover":
+                        if payload is not None and ImageTk is not None:
+                            self._photo = ImageTk.PhotoImage(payload)
+                            cover_lbl.config(image=self._photo)
+                        elif self._fallback_photo is not None:
+                            cover_lbl.config(image=self._fallback_photo)
+                    elif cmd == "stop":
+                        root.destroy()
+                        return
+            except queue.Empty:
+                pass
+            root.after(30, poll)
+
+        root.after(30, poll)
+        root.mainloop()
+
+
 WM_HOTKEY = 0x0312
 WM_RELOAD_HOTKEYS = 0x0401
 MOD_ALT = 0x0001
@@ -69,6 +416,7 @@ GLOBAL_ACTIONS = {
     "volUp": "changeVolume(0.1)",
     "volDown": "changeVolume(-0.1)",
     "mute": "toggleMute()",
+    "duck": "toggleDuck()",
 }
 
 
@@ -102,8 +450,9 @@ def parse_hotkey_combo(combo: str):
 
 class WindowAPI:
     def __init__(self):
-        self.window = None
-        self.tray = None
+        self._window = None
+        self._tray = None
+        self._tray_widget = None
         self._maximized = False
         self._normal_rect = None
         self._normal_style = None
@@ -118,7 +467,49 @@ class WindowAPI:
             "volUp": "Ctrl+Alt+ArrowUp",
             "volDown": "Ctrl+Alt+ArrowDown",
             "mute": "Ctrl+Alt+KeyM",
+            "duck": "Ctrl+Alt+KeyD",
         }
+
+    def sync_tray_state(self, state):
+        if self._tray_widget:
+            self._tray_widget.update_state(state or {})
+
+    def show_tray_widget(self):
+        if self._window:
+            threading.Thread(
+                target=lambda: self._window.evaluate_js("window.pushTrayWidgetState && window.pushTrayWidgetState()"),
+                daemon=True,
+            ).start()
+        if self._tray_widget:
+            self._tray_widget.show()
+
+    def hide_tray_widget(self):
+        if self._tray_widget:
+            self._tray_widget.hide()
+
+    def tray_action(self, action, val=None):
+        mw = self._window
+        if action == "open":
+            self.hide_tray_widget()
+            self.show_window()
+        elif action == "mini":
+            self.hide_tray_widget()
+            if mw:
+                self.show_window()
+                threading.Thread(target=lambda: mw.evaluate_js("toggleMiniMode(true)"), daemon=True).start()
+        elif action == "quit":
+            self.hide_tray_widget()
+            threading.Thread(target=self.quit_app, daemon=True).start()
+        elif mw:
+            js_map = {
+                "playPause": "togglePlay()",
+                "next": "nextTrack()",
+                "prev": "prevTrack()",
+                "mute": "toggleMute()",
+            }
+            code = f"setVolume({float(val):.2f})" if (action == "volume" and val is not None) else js_map.get(action)
+            if code:
+                threading.Thread(target=lambda: mw.evaluate_js(code), daemon=True).start()
 
     def set_global_hotkeys(self, enabled: bool, bindings: dict):
         self._hk_enabled = bool(enabled)
@@ -160,7 +551,7 @@ class WindowAPI:
 
             if enable:
                 if user32.IsZoomed(hwnd):
-                    user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                    user32.ShowWindow(hwnd, 9)
                 rect = ctypes.wintypes.RECT()
                 user32.GetWindowRect(hwnd, ctypes.byref(rect))
                 self._normal_rect = (
@@ -227,60 +618,106 @@ class WindowAPI:
             user32.GetCursorPos(ctypes.byref(pt))
             user32.GetWindowRect(hwnd, ctypes.byref(rect))
             ox, oy = pt.x - rect.left, pt.y - rect.top
-            SWP_FLAGS = 0x0001 | 0x0004 | 0x0010  # NOSIZE | NOZORDER | NOACTIVATE
+            SWP_FLAGS = 0x0001 | 0x0004 | 0x0010
             while user32.GetAsyncKeyState(0x01) & 0x8000:
                 user32.GetCursorPos(ctypes.byref(pt))
                 user32.SetWindowPos(hwnd, None, pt.x - ox, pt.y - oy, 0, 0, SWP_FLAGS)
                 time.sleep(0.008)
-            if self._mini_mode and self.window:
+            if self._mini_mode and self._window:
                 user32.GetWindowRect(hwnd, ctypes.byref(rect))
                 try:
-                    self.window.evaluate_js(f"saveMiniPos({rect.left}, {rect.top})")
+                    self._window.evaluate_js(f"saveMiniPos({rect.left}, {rect.top})")
                 except Exception:
                     pass
 
         threading.Thread(target=_drag, daemon=True).start()
         return True
-    
+
     def minimize(self):
-        if self.window:
-            self.window.minimize()
+        if self._window:
+            self._window.minimize()
 
     def toggle_maximize(self):
-        if not self.window:
+        if not self._window:
             return False
         if self._maximized:
-            self.window.restore()
+            self._window.restore()
             self._maximized = False
         else:
-            self.window.maximize()
+            self._window.maximize()
             self._maximized = True
         return self._maximized
 
+    def save_window_state(self):
+        if self._mini_mode:
+            return
+        try:
+            u32 = ctypes.windll.user32
+            hwnd = u32.FindWindowW(None, "Dusk")
+            if not hwnd or not u32.IsWindowVisible(hwnd) or u32.IsIconic(hwnd):
+                return
+            is_max = bool(u32.IsZoomed(hwnd))
+            prev = load_window_state()
+            if is_max:
+                prev["maximized"] = True
+                data = prev
+            else:
+                rect = ctypes.wintypes.RECT()
+                u32.GetWindowRect(hwnd, ctypes.byref(rect))
+                w = rect.right - rect.left
+                h = rect.bottom - rect.top
+                if w < 640 or h < 480 or rect.left < -10000:
+                    return
+                data = {
+                    "x": int(rect.left),
+                    "y": int(rect.top),
+                    "width": int(w),
+                    "height": int(h),
+                    "maximized": False,
+                }
+            with open(WINDOW_STATE_PATH, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+        except Exception:
+            pass
+
     def show_window(self):
-        if self.window:
-            self.window.show()
+        if self._window:
+            self._window.show()
             try:
-                self.window.restore()
+                self._window.restore()
+            except Exception:
+                pass
+            try:
+                hwnd = ctypes.windll.user32.FindWindowW(None, "Dusk")
+                if hwnd:
+                    ctypes.windll.user32.ShowWindow(hwnd, 9)
+                    ctypes.windll.user32.SetForegroundWindow(hwnd)
             except Exception:
                 pass
 
     def close_window(self, minimize_to_tray: bool = True):
-        if minimize_to_tray and self.tray is not None and self.window:
-            self.window.hide()
+        self.save_window_state()
+        if minimize_to_tray and self._tray is not None and self._window:
+            self._window.hide()
             return
         self.quit_app()
 
     def quit_app(self):
+        self.save_window_state()
         close_discord_rpc()
-        if self.tray:
+        if self._tray_widget:
             try:
-                self.tray.stop()
+                self._tray_widget.stop()
             except Exception:
                 pass
-        if self.window:
+        if self._tray:
             try:
-                self.window.destroy()
+                self._tray.stop()
+            except Exception:
+                pass
+        if self._window:
+            try:
+                self._window.destroy()
             except Exception:
                 pass
         os._exit(0)
@@ -290,74 +727,17 @@ def start_tray(api: WindowAPI):
     if pystray is None or Image is None:
         return
 
-    def on_open(icon, item):
-        api.show_window()
-
-    def on_play_pause(icon, item):
-        if api.window:
-            try:
-                api.window.evaluate_js("togglePlay()")
-            except Exception:
-                pass
-
-    def on_next(icon, item):
-        if api.window:
-            try:
-                api.window.evaluate_js("nextTrack()")
-            except Exception:
-                pass
-
-    def on_quit(icon, item):
-        api.quit_app()
-
-    menu = pystray.Menu(
-        pystray.MenuItem("Открыть Dusk", on_open, default=True),
-        pystray.MenuItem("Пауза / Продолжить", on_play_pause),
-        pystray.MenuItem("Следующий трек", on_next),
-        pystray.Menu.SEPARATOR,
-        pystray.MenuItem("Выход", on_quit),
+    tray_icon = DuskTrayIcon(
+        "Dusk",
+        load_tray_image(),
+        "Dusk",
+        on_left=api.show_window,
+        on_right=api.show_tray_widget,
     )
-    tray = pystray.Icon("Dusk", load_tray_image(), "Dusk", menu)
-    api.tray = tray
-    tray.run()
+    api._tray = tray_icon
+    tray_icon.run()
 
 
-if __name__ == "__main__":
-    server_thread = threading.Thread(target=run_server, daemon=True)
-    server_thread.start()
-    wait_for_server()
-
-    storage_dir = os.path.join(APP_DATA_DIR, "storage")
-    os.makedirs(storage_dir, exist_ok=True)
-
-    api = WindowAPI()
-    window = webview.create_window(
-        title="Dusk",
-        url=f"http://{HOST}:{PORT}",
-        width=1320,
-        height=840,
-        min_size=(340, 80),
-        background_color="#090a0f",
-        js_api=api,
-    )
-    api.window = window
-
-def on_closing():
-    if api.tray is not None:
-        window.hide()
-        return False
-
-window.events.closing += on_closing
-
-def apply_dark_titlebar():
-    time.sleep(0.3)
-    hwnd = ctypes.windll.user32.FindWindowW(None, "Dusk")
-    if hwnd:
-        val = ctypes.c_int(1)
-        ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(val), ctypes.sizeof(val))
-
-tray_thread = threading.Thread(target=start_tray, args=(api,), daemon=True)
-tray_thread.start()
 def hotkey_loop(api_obj: WindowAPI):
     user32 = ctypes.windll.user32
     kernel32 = ctypes.windll.kernel32
@@ -388,13 +768,69 @@ def hotkey_loop(api_obj: WindowAPI):
             reload_all()
         elif msg.message == WM_HOTKEY:
             js_code = id_to_js.get(msg.wParam)
-            if js_code and api_obj.window:
+            if js_code and api_obj._window:
                 try:
-                    api_obj.window.evaluate_js(js_code)
+                    api_obj._window.evaluate_js(js_code)
                 except Exception:
                     pass
 
-hk_thread = threading.Thread(target=hotkey_loop, args=(api,), daemon=True)
-hk_thread.start()
 
-webview.start(apply_dark_titlebar, private_mode=False, storage_path=storage_dir)
+if __name__ == "__main__":
+    acquire_single_instance()
+
+    storage_dir = os.path.join(APP_DATA_DIR, "storage")
+    os.makedirs(storage_dir, exist_ok=True)
+
+    api = WindowAPI()
+    api._tray_widget = TrayWidget(api)
+
+    @app.post("/api/system/wakeup")
+    def wakeup_window():
+        api.show_window()
+        return {"ok": True}
+
+    server_thread = threading.Thread(target=run_server, daemon=True)
+    server_thread.start()
+    wait_for_server()
+
+    win_state = load_window_state()
+    window = webview.create_window(
+        title="Dusk",
+        url=f"http://{HOST}:{PORT}",
+        width=win_state["width"],
+        height=win_state["height"],
+        x=win_state["x"],
+        y=win_state["y"],
+        min_size=(340, 80),
+        background_color="#090a0f",
+        js_api=api,
+    )
+    api._window = window
+
+    def on_closing():
+        api.save_window_state()
+        if api._tray is not None:
+            window.hide()
+            return False
+
+    window.events.closing += on_closing
+
+    def apply_dark_titlebar():
+        time.sleep(0.3)
+        hwnd = ctypes.windll.user32.FindWindowW(None, "Dusk")
+        if hwnd:
+            val = ctypes.c_int(1)
+            ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(val), ctypes.sizeof(val))
+        if win_state.get("maximized"):
+            try:
+                window.maximize()
+            except Exception:
+                pass
+
+    tray_thread = threading.Thread(target=start_tray, args=(api,), daemon=True)
+    tray_thread.start()
+
+    hk_thread = threading.Thread(target=hotkey_loop, args=(api,), daemon=True)
+    hk_thread.start()
+
+    webview.start(apply_dark_titlebar, private_mode=False, storage_path=storage_dir)

@@ -9,6 +9,7 @@ import threading
 import subprocess
 import urllib.request
 import urllib.parse
+import winreg
 from concurrent.futures import ThreadPoolExecutor
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response, StreamingResponse, FileResponse
@@ -20,7 +21,7 @@ try:
 except Exception:
     Presence = None
 
-APP_VERSION = "0.2.1"
+APP_VERSION = "0.3.0"
 
 
 def resource_path(filename: str) -> str:
@@ -113,7 +114,7 @@ def init_integrations():
     _sp_id = (os.getenv("SPOTIPY_CLIENT_ID") or "").strip()
     _sp_secret = (os.getenv("SPOTIPY_CLIENT_SECRET") or "").strip()
     sc_oauth_token = (os.getenv("SOUNDCLOUD_OAUTH_TOKEN") or "").strip()
-    github_repo = (os.getenv("GITHUB_REPO") or "").strip()
+    github_repo = (os.getenv("GITHUB_REPO") or "bomjik017/dusk").strip()
     new_discord_id = (os.getenv("DISCORD_CLIENT_ID") or "").strip()
 
     if new_discord_id != discord_client_id:
@@ -227,7 +228,7 @@ def format_yt_tracks(items, filter_ai: bool = False):
             continue
 
         thumbs = item.get("thumbnail") or item.get("thumbnails") or []
-        cover = thumbs[-1]["url"] if thumbs else ""
+        cover = thumbs[-1]["url"] if thumbs else f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"
         tracks.append({
             "id": vid,
             "sc_url": None,
@@ -438,6 +439,90 @@ def check_update():
 
 
 @app.post("/api/update/install")
+def _pick_update_asset(assets: list):
+    zip_asset = next(
+        (a for a in assets if a.get("name", "").lower().endswith(".zip") and "update" in a.get("name", "").lower()),
+        None,
+    )
+    if not zip_asset:
+        zip_asset = next((a for a in assets if a.get("name", "").lower().endswith(".zip")), None)
+    if zip_asset:
+        return zip_asset
+    exe_asset = next(
+        (a for a in assets if a.get("name", "").lower().endswith(".exe") and "setup" in a.get("name", "").lower()),
+        None,
+    )
+    return exe_asset or next((a for a in assets if a.get("name", "").lower().endswith(".exe")), None)
+
+
+@app.get("/api/update/check")
+def check_update():
+    if not github_repo or "/" not in github_repo:
+        return {"configured": False, "current_version": APP_VERSION, "has_update": False}
+
+    url = f"https://api.github.com/repos/{github_repo}/releases/latest"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": f"Dusk/{APP_VERSION}"})
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+
+        latest = (data.get("tag_name") or "").lstrip("vV")
+        asset = _pick_update_asset(data.get("assets") or [])
+
+        return {
+            "configured": True,
+            "current_version": APP_VERSION,
+            "latest_version": latest or APP_VERSION,
+            "has_update": parse_version(latest) > parse_version(APP_VERSION),
+            "download_url": asset.get("browser_download_url") if asset else None,
+            "filename": asset.get("name") if asset else "Dusk_update.zip",
+            "notes": (data.get("body") or "")[:600],
+            "release_url": data.get("html_url"),
+        }
+    except Exception as e:
+        return {"configured": True, "current_version": APP_VERSION, "has_update": False, "error": str(e)}
+
+
+@app.get("/api/update/releases")
+def list_releases():
+    if not github_repo or "/" not in github_repo:
+        return {"configured": False, "current_version": APP_VERSION, "releases": []}
+
+    url = f"https://api.github.com/repos/{github_repo}/releases?per_page=20"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": f"Dusk/{APP_VERSION}"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            items = json.loads(resp.read().decode("utf-8"))
+
+        cur_ver = parse_version(APP_VERSION)
+        releases = []
+        for rel in items:
+            if rel.get("draft"):
+                continue
+            tag = (rel.get("tag_name") or "").strip()
+            ver = tag.lstrip("vV")
+            ver_t = parse_version(ver)
+            asset = _pick_update_asset(rel.get("assets") or [])
+            pub = (rel.get("published_at") or "")[:10]
+            releases.append({
+                "tag": tag or f"v{ver}",
+                "version": ver,
+                "name": rel.get("name") or tag or f"v{ver}",
+                "date": pub,
+                "body": (rel.get("body") or "").strip(),
+                "html_url": rel.get("html_url") or "",
+                "is_current": ver_t == cur_ver,
+                "is_newer": ver_t > cur_ver,
+                "download_url": asset.get("browser_download_url") if asset else None,
+                "filename": asset.get("name") if asset else "Dusk_update.zip",
+            })
+
+        return {"configured": True, "current_version": APP_VERSION, "releases": releases}
+    except Exception as e:
+        return {"configured": True, "current_version": APP_VERSION, "releases": [], "error": str(e)}
+
+
+@app.post("/api/update/install")
 def install_update(payload: InstallUpdatePayload):
     if not payload.download_url.startswith("https://github.com/"):
         raise HTTPException(status_code=400, detail="Разрешены загрузки только с github.com")
@@ -447,28 +532,102 @@ def install_update(payload: InstallUpdatePayload):
 
     try:
         req = urllib.request.Request(payload.download_url, headers={"User-Agent": f"Dusk/{APP_VERSION}"})
-        with urllib.request.urlopen(req, timeout=60) as resp, open(target, "wb") as out:
+        with urllib.request.urlopen(req, timeout=90) as resp, open(target, "wb") as out:
             shutil.copyfileobj(resp, out)
 
-        args = [target]
-        if "setup" in safe_name.lower():
-            args.extend(["/SILENT", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"])
+        if safe_name.lower().endswith(".zip"):
+            if not getattr(sys, "frozen", False):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Тихое автообновление работает только в установленном Dusk.exe (не из python desktop.py)",
+                )
+            exe_path = sys.executable
+            app_dir = os.path.dirname(exe_path)
+            ps_path = os.path.join(tempfile.gettempdir(), "dusk_apply_update.ps1")
+            ps_script = (
+                "Start-Sleep -Seconds 2\n"
+                'Stop-Process -Name "Dusk" -Force -ErrorAction SilentlyContinue\n'
+                "Start-Sleep -Milliseconds 500\n"
+                f'Expand-Archive -LiteralPath "{target}" -DestinationPath "{app_dir}" -Force\n'
+                f'Remove-Item -LiteralPath "{target}" -Force -ErrorAction SilentlyContinue\n'
+                f'Start-Process -FilePath "{exe_path}" -WorkingDirectory "{app_dir}"\n'
+                "Remove-Item -LiteralPath $MyInvocation.MyCommand.Path -Force -ErrorAction SilentlyContinue\n"
+            )
+            with open(ps_path, "w", encoding="utf-8-sig") as f:
+                f.write(ps_script)
 
-        subprocess.Popen(args, shell=False)
+            subprocess.Popen(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", ps_path],
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+        else:
+            subprocess.Popen([target], shell=False)
+
         close_discord_rpc()
         threading.Timer(0.4, lambda: os._exit(0)).start()
         return {"started": True}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ошибка скачивания: {e}")
 
+
+AUTOSTART_REG_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
+AUTOSTART_NAME = "Dusk"
+
+
+class AutostartPayload(BaseModel):
+    enabled: bool
+
+
+def _get_autostart_cmd() -> str:
+    if getattr(sys, "frozen", False):
+        return f'"{sys.executable}"'
+    desktop_py = os.path.join(os.path.dirname(os.path.abspath(__file__)), "desktop.py")
+    py_exe = sys.executable.replace("python.exe", "pythonw.exe")
+    if not os.path.exists(py_exe):
+        py_exe = sys.executable
+    return f'"{py_exe}" "{desktop_py}"'
+
+
+@app.get("/api/system/autostart")
+def get_autostart():
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, AUTOSTART_REG_PATH, 0, winreg.KEY_READ) as k:
+            winreg.QueryValueEx(k, AUTOSTART_NAME)
+            return {"enabled": True}
+    except Exception:
+        return {"enabled": False}
+
+
+@app.post("/api/system/autostart")
+def set_autostart(payload: AutostartPayload):
+    try:
+        with winreg.CreateKey(winreg.HKEY_CURRENT_USER, AUTOSTART_REG_PATH) as k:
+            if payload.enabled:
+                winreg.SetValueEx(k, AUTOSTART_NAME, 0, winreg.REG_SZ, _get_autostart_cmd())
+            else:
+                try:
+                    winreg.DeleteValue(k, AUTOSTART_NAME)
+                except FileNotFoundError:
+                    pass
+        return {"enabled": payload.enabled}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Не удалось изменить автозапуск: {e}")
 
 @app.get("/api/img_proxy")
 def img_proxy(url: str):
     if not url.startswith(("http://", "https://")):
         raise HTTPException(status_code=400, detail="Invalid URL")
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=4) as resp:
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                "Referer": "https://music.youtube.com/",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
             content_type = resp.headers.get("Content-Type", "image/jpeg")
             return Response(content=resp.read(), media_type=content_type)
     except Exception:
@@ -1009,3 +1168,73 @@ def get_stream(video_id: str = None, query: str = None, sc_url: str = None, fall
     stream_url = extract_direct_stream(target_url, is_soundcloud=False)
     STREAM_CACHE[video_id] = (stream_url, now)
     return {"stream_url": stream_url, "resolved_id": video_id, "cached": False}
+
+@app.get("/api/artist")
+def get_artist_page(name: str = "", browse_id: str = None):
+    ytm = get_ytmusic()
+    artist_name = (name or "").split(",")[0].strip()
+    search_avatar = ""
+    if not browse_id and artist_name:
+        try:
+            found = ytm.search(artist_name, filter="artists", limit=1)
+            if found:
+                browse_id = found[0].get("browseId")
+                f_thumbs = found[0].get("thumbnails") or []
+                if f_thumbs:
+                    search_avatar = f_thumbs[-1].get("url") or ""
+        except Exception:
+            pass
+
+    if browse_id:
+        try:
+            data = ytm.get_artist(browse_id)
+            thumbs = data.get("thumbnails") or []
+            avatar = (thumbs[-1].get("url") if thumbs else "") or search_avatar
+            raw_songs = (data.get("songs") or {}).get("results") or []
+            tracks = format_yt_tracks(raw_songs, filter_ai=False)
+
+            if len(tracks) < 8 and (data.get("name") or artist_name):
+                extra = format_yt_tracks(
+                    ytm.search(data.get("name") or artist_name, filter="songs", limit=15),
+                    filter_ai=False
+                )
+                seen = {t["id"] for t in tracks if t.get("id")}
+                for t in extra:
+                    if t.get("id") not in seen:
+                        tracks.append(t)
+                        seen.add(t["id"])
+
+            if not avatar and tracks:
+                avatar = tracks[0].get("cover") or ""
+
+            related = []
+            for r in ((data.get("related") or {}).get("results") or [])[:10]:
+                r_thumbs = r.get("thumbnails") or []
+                related.append({
+                    "name": r.get("title") or "",
+                    "browse_id": r.get("browseId") or "",
+                    "subscribers": r.get("subscribers") or "",
+                    "avatar": r_thumbs[-1].get("url") if r_thumbs else ""
+                })
+
+            return {
+                "name": data.get("name") or artist_name,
+                "subscribers": data.get("subscribers") or "",
+                "description": (data.get("description") or "")[:320],
+                "avatar": avatar,
+                "tracks": tracks[:20],
+                "related": [r for r in related if r["name"]]
+            }
+        except Exception:
+            pass
+
+    res = ytm.search(artist_name, filter="songs", limit=15) if artist_name else []
+    tracks = format_yt_tracks(res, filter_ai=False)
+    return {
+        "name": artist_name or "Исполнитель",
+        "subscribers": "",
+        "description": "",
+        "avatar": search_avatar or (tracks[0]["cover"] if tracks else ""),
+        "tracks": tracks,
+        "related": []
+    }
