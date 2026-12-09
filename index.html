@@ -1319,6 +1319,131 @@
       from { opacity: 0; transform: scale(0.95); }
       to { opacity: 1; transform: scale(1); }
     }
+  
+  /* === SETTINGS OVERLAY (LINEAR + DISCORD) === */
+    #settingsView {
+      position: fixed; inset: 0 0 86px 0; z-index: 55;
+      background: var(--bg);
+      display: flex !important;
+      opacity: 0; pointer-events: none; transform: scale(0.985);
+      transition: opacity 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #settingsView.open { opacity: 1; pointer-events: auto; transform: scale(1); }
+
+    .set-sidebar {
+      width: 248px; flex-shrink: 0;
+      background: var(--sidebar); border-right: 1px solid var(--border);
+      padding: 20px 14px; display: flex; flex-direction: column; gap: 14px;
+      overflow-y: auto;
+    }
+    .set-sb-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 6px;
+    }
+    .set-sb-title { font-size: 15px; font-weight: 700; letter-spacing: -0.2px; }
+    .set-sb-search {
+      width: 100%; padding: 8px 11px; border-radius: 9px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.03);
+      color: #fff; font-size: 12.5px; outline: none; user-select: text; transition: 0.18s;
+    }
+    .set-sb-search:focus { border-color: var(--accent); background: rgba(255,255,255,0.05); }
+
+    .set-nav { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+    .set-nav-grp { display: flex; flex-direction: column; gap: 2px; }
+    .set-nav-lbl {
+      font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.7px; color: var(--muted); padding: 0 10px 4px;
+    }
+    #settingsView .set-tab-btn {
+      width: 100%; justify-content: flex-start; gap: 10px;
+      padding: 8px 10px; border-radius: 8px;
+      font-size: 13px; font-weight: 500; color: var(--muted);
+      box-shadow: none;
+    }
+    #settingsView .set-tab-btn:hover { background: rgba(255,255,255,0.05); color: #f3f4f6; }
+    #settingsView .set-tab-btn.active {
+      background: rgba(255,255,255,0.09); color: #fff; font-weight: 600;
+      box-shadow: none;
+    }
+    #settingsView .set-tab-btn.active svg { color: var(--accent); opacity: 1; }
+
+    .set-content {
+      flex: 1; min-width: 0; overflow-y: auto;
+      padding: 32px 68px 64px 44px; position: relative;
+    }
+    .set-content::-webkit-scrollbar { width: 6px; }
+    .set-content::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 3px; }
+
+    .set-esc-wrap {
+      position: fixed; top: 20px; right: 24px; z-index: 58;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+    }
+    .set-esc-btn {
+      width: 34px; height: 34px; border-radius: 50%;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.03);
+      color: var(--muted); display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: 0.16s;
+    }
+    .set-esc-btn:hover { background: rgba(255,255,255,0.1); color: #fff; border-color: rgba(255,255,255,0.25); }
+    .set-esc-btn svg { width: 16px; height: 16px; }
+    .set-esc-lbl { font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: 0.5px; }
+
+    .set-inner { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+    #settingsView .set-pane { gap: 24px; }
+    #settingsView.searching .set-nav { opacity: 0.45; pointer-events: none; }
+
+    .set-pane-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-bottom: 4px; }
+    .set-pane-title { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+    .set-pane-sub { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+
+    .set-group { display: flex; flex-direction: column; gap: 8px; }
+    .set-group-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px; }
+    .set-group-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.7px; color: var(--muted);
+    }
+
+    .set-list {
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    }
+    #settingsView .set-row {
+      padding: 13px 16px; border: none; border-bottom: 1px solid var(--border);
+      border-radius: 0; background: transparent; gap: 16px;
+    }
+    #settingsView .set-row:last-child { border-bottom: none; }
+    #settingsView .set-row:hover { background: rgba(255,255,255,0.025); }
+
+    .set-block {
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .set-block:last-child { border-bottom: none; }
+    .set-block-lbl { font-size: 12.5px; font-weight: 600; color: #e5e7eb; }
+
+    #settingsView .visual-card {
+      background: rgba(255,255,255,0.02); border-radius: 10px; padding: 9px 8px;
+      box-shadow: none; transform: none;
+    }
+    #settingsView .visual-card:hover { background: rgba(255,255,255,0.05); transform: none; }
+    #settingsView .visual-card.active {
+      border-color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+      box-shadow: none;
+    }
+    #settingsView .switch.on { box-shadow: none; }
+    #settingsView .hotkey-grid { display: flex; flex-direction: column; gap: 0; margin-top: 0; }
+    #settingsView .mini-stage {
+      background: rgba(255,255,255,0.02); border-radius: 12px; padding: 20px 16px;
+    }
+    #settingsView .dusk-hero {
+      padding: 16px; border-radius: 12px; border: 1px solid var(--border);
+      background: rgba(255,255,255,0.02); box-shadow: none;
+    }
+    .set-int-card {
+      background: rgba(255,255,255,0.02); border: 1px solid var(--border);
+      border-radius: 12px; padding: 15px 16px; display: flex; flex-direction: column; gap: 12px;
+    }
   </style>
 </head>
 <body>
@@ -1592,569 +1717,625 @@
       </div>
 
       <!-- НАСТРОЙКИ -->
-      <div id="settingsView" style="display:none;">
-        <div class="section-head" style="margin-bottom:14px;">
-          <h2>Настройки</h2>
-        </div>
+      <div id="settingsView">
+        <aside class="set-sidebar">
+          <div class="set-sb-head">
+            <span class="set-sb-title">Настройки</span>
+          </div>
+          <input class="set-sb-search" id="setSearchInput" placeholder="Поиск настроек..." oninput="filterSettings(this.value)" />
 
-        <div class="set-tabs">
-          <button class="set-tab-btn active" id="stab-appearance" onclick="switchSettingsCat('appearance')">
-            <svg viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.75 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"/></svg>
-            Оформление
-          </button>
-          <button class="set-tab-btn" id="stab-player" onclick="switchSettingsCat('player')">
-            <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-            Плеер и звук
-          </button>
-          <button class="set-tab-btn" id="stab-mini" onclick="switchSettingsCat('mini')">
-            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="12" y="12" width="7" height="6" rx="1"/></svg>
-            Мини-плеер
-          </button>
-          <button class="set-tab-btn" id="stab-hotkeys" onclick="switchSettingsCat('hotkeys')">
-            <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
-            Клавиши
-          </button>
-          <button class="set-tab-btn" id="stab-integrations" onclick="switchSettingsCat('integrations')">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-            Площадки
-          </button>
-          <button class="set-tab-btn" id="stab-data" onclick="switchSettingsCat('data')">
-            <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
-            Система
-          </button>
-        </div>
-
-        <div class="settings-wrap">
-          <div class="empty-msg" id="setSearchEmpty" style="display:none;">По этому запросу в настройках ничего не найдено</div>
-
-          <!-- 1. ОФОРМЛЕНИЕ -->
-          <div class="set-pane active" id="spane-appearance">
-            <div class="bento-2">
-              <div class="set-card">
-                <div class="set-card-title">
-                  <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-                  Тема и цвет акцента
-                </div>
-                <div class="visual-grid vg-3">
-                  <button class="visual-card" id="th-midnight" onclick="setOpt('theme', 'midnight')">
-                    <div class="vc-win vc-midnight"><i></i><b></b><u></u></div>
-                    <span>Полночь</span>
-                  </button>
-                  <button class="visual-card" id="th-oled" onclick="setOpt('theme', 'oled')">
-                    <div class="vc-win vc-oled"><i></i><b></b><u></u></div>
-                    <span>OLED</span>
-                  </button>
-                  <button class="visual-card" id="th-graphite" onclick="setOpt('theme', 'graphite')">
-                    <div class="vc-win vc-graphite"><i></i><b></b><u></u></div>
-                    <span>Графит</span>
-                  </button>
-                </div>
-                <div class="set-row" id="fixedColorRow">
-                  <div class="set-info"><div class="set-name">Фиксированный цвет</div></div>
-                  <div class="swatch-row" id="colorSwatches"></div>
-                </div>
-              </div>
-
-              <div class="set-card">
-                <div class="set-card-title">
-                  <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
-                  Макет окна и Zen-плеер
-                </div>
-                <div class="visual-grid vg-2">
-                  <button class="visual-card" id="plm-sidebar" onclick="setOpt('playerLayout', 'sidebar')">
-                    <div class="vc-lay"><i style="width:18%"></i><i style="flex:1"></i><b style="width:28%"></b></div>
-                    <span>Боковая панель</span>
-                  </button>
-                  <button class="visual-card" id="plm-standard" onclick="setOpt('playerLayout', 'standard')">
-                    <div class="vc-lay"><i style="width:20%"></i><b style="flex:1"></b></div>
-                    <span>На весь экран</span>
-                  </button>
-                </div>
-                <div class="visual-grid vg-2">
-                  <button class="visual-card" id="zn-split" onclick="setOpt('zenLayout', 'split')">
-                    <div class="vc-lay"><b style="flex:1"></b><i style="flex:1"></i></div>
-                    <span>Zen: с вкладками</span>
-                  </button>
-                  <button class="visual-card" id="zn-cover" onclick="setOpt('zenLayout', 'cover')">
-                    <div class="vc-lay" style="justify-content:center;"><b style="width:38%"></b></div>
-                    <span>Zen: только обложка</span>
-                  </button>
-                </div>
-              </div>
+          <nav class="set-nav">
+            <div class="set-nav-grp">
+              <div class="set-nav-lbl">Интерфейс</div>
+              <button class="set-tab-btn active" id="stab-appearance" onclick="switchSettingsCat('appearance')">
+                <svg viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.75 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"/></svg>
+                Оформление
+              </button>
+              <button class="set-tab-btn" id="stab-mini" onclick="switchSettingsCat('mini')">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="12" y="12" width="7" height="6" rx="1"/></svg>
+                Мини-плеер
+              </button>
             </div>
 
-            <div class="bento-tiles">
-              <div class="set-row tile" data-tile-sw="sw-coverAccent">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></div>
-                  <button class="switch" id="sw-coverAccent" onclick="toggleSetting('coverAccent')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">Цвет из обложки</div><div class="set-desc">Подстраивает акцент под текущий трек</div></div>
-              </div>
-
-              <div class="set-row tile" data-tile-sw="sw-ambientGlow">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/></svg></div>
-                  <button class="switch" id="sw-ambientGlow" onclick="toggleSetting('ambientGlow')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">Фоновое свечение</div><div class="set-desc">Мягкий цветной градиент и тень обложки</div></div>
-              </div>
-
-              <div class="set-row tile" data-tile-sw="sw-hideBadges">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/></svg></div>
-                  <button class="switch" id="sw-hideBadges" onclick="toggleSetting('hideBadges')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">Скрыть бейджи</div><div class="set-desc">Убрать метки YT Music / SoundCloud</div></div>
-              </div>
-
-              <div class="set-row tile" data-tile-sw="sw-swapPanels">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg></div>
-                  <button class="switch" id="sw-swapPanels" onclick="toggleSetting('swapPanels')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">Поменять панели</div><div class="set-desc">Перенести боковой плеер налево, а меню направо</div></div>
-              </div>
-
-              <div class="set-row tile" id="rightOpenRow" data-tile-sw="sw-rightOpen">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="15" y1="3" x2="15" y2="21"/></svg></div>
-                  <button class="switch" id="sw-rightOpen" onclick="toggleRightPanel()"></button>
-                </div>
-                <div class="set-info"><div class="set-name">Боковая панель</div><div class="set-desc">Очередь, текст и похожие треки всегда сбоку</div></div>
-              </div>
+            <div class="set-nav-grp">
+              <div class="set-nav-lbl">Воспроизведение</div>
+              <button class="set-tab-btn" id="stab-player" onclick="switchSettingsCat('player')">
+                <svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                Плеер и звук
+              </button>
+              <button class="set-tab-btn" id="stab-hotkeys" onclick="switchSettingsCat('hotkeys')">
+                <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/></svg>
+                Клавиши
+              </button>
             </div>
+
+            <div class="set-nav-grp">
+              <div class="set-nav-lbl">Приложение</div>
+              <button class="set-tab-btn" id="stab-integrations" onclick="switchSettingsCat('integrations')">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                Площадки
+              </button>
+              <button class="set-tab-btn" id="stab-data" onclick="switchSettingsCat('data')">
+                <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                Система
+              </button>
+            </div>
+          </nav>
+        </aside>
+
+        <div class="set-content" id="setContentArea">
+          <div class="set-esc-wrap">
+            <button class="set-esc-btn" onclick="closeSettings()" title="Закрыть настройки (Esc)">
+              <svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+            <span class="set-esc-lbl">ESC</span>
           </div>
 
-          <!-- 2. ПЛЕЕР И ЗВУК -->
-          <div class="set-pane" id="spane-player">
-            <div class="bento-2">
-              <div class="set-card">
-                <div class="set-card-head">
-                  <div class="set-card-title">
-                    <svg viewBox="0 0 24 24"><line x1="6" y1="20" x2="6" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="18" y1="20" x2="18" y2="14"/></svg>
-                    Полоса перемотки и звук
-                  </div>
-                  <button class="primary-btn" onclick="openEqModal()">Эквалайзер</button>
-                </div>
-                <div class="visual-grid vg-3">
-                  <button class="visual-card" id="sk-wave" onclick="setOpt('seekStyle', 'wave')">
-                    <div class="vc-seek wave">
-                      <i style="height:40%"></i><i style="height:85%"></i><i style="height:55%"></i>
-                      <i style="height:100%"></i><i style="height:65%"></i><i style="height:90%"></i><i style="height:45%"></i>
-                    </div>
-                    <span>Живая волна</span>
-                  </button>
-                  <button class="visual-card" id="sk-curve" onclick="setOpt('seekStyle', 'curve')">
-                    <div class="vc-seek curve">
-                      <svg viewBox="0 0 100 24"><path d="M2 12 Q 14 2, 26 12 T 50 12 T 74 12 T 98 12"/></svg>
-                    </div>
-                    <span>Жидкая кривая</span>
-                  </button>
-                  <button class="visual-card" id="sk-line" onclick="setOpt('seekStyle', 'line')">
-                    <div class="vc-seek line"><i></i><b></b></div>
-                    <span>Неоновая линия</span>
-                  </button>
-                </div>
-                <div class="set-row">
-                  <div class="set-info">
-                    <div class="set-name">Устройство вывода звука</div>
-                    <div class="set-desc">Колонки или наушники для воспроизведения Dusk</div>
-                  </div>
-                  <div style="display:flex; align-items:center; gap:8px;">
-                    <select class="set-select" id="audioOutputSelect" onchange="applyAudioSink(this.value)">
-                      <option value="">По умолчанию (система)</option>
-                    </select>
-                    <button class="ghost-btn" onclick="loadAudioOutputs(true)" title="Обновить список устройств">Обновить</button>
-                  </div>
-                </div>
-              </div>
+          <div class="set-inner">
+            <div class="empty-msg" id="setSearchEmpty" style="display:none;">По этому запросу в настройках ничего не найдено</div>
 
-              <div class="set-card">
-                <div class="set-card-title">
-                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                  Таймер и караоке-текст
-                </div>
-                <div class="set-row">
-                  <div class="set-info">
-                    <div class="set-name">Кнопка таймера сна</div>
-                    <div class="set-desc">Выбор через меню или быстрый перебор кликом</div>
-                  </div>
-                  <div class="seg-group">
-                    <button class="seg-btn" id="tm-menu" onclick="setOpt('timerMode', 'menu')">Меню</button>
-                    <button class="seg-btn" id="tm-cycle" onclick="setOpt('timerMode', 'cycle')">Клик</button>
-                  </div>
-                </div>
-                <div class="set-row">
-                  <div class="set-info">
-                    <div class="set-name">Автопрокрутка текста</div>
-                    <div class="set-desc">Возврат к текущей строке после скролла</div>
-                  </div>
-                  <div class="seg-group">
-                    <button class="seg-btn" id="ld-5" onclick="setOpt('lyricDelay', 5)">5с</button>
-                    <button class="seg-btn" id="ld-10" onclick="setOpt('lyricDelay', 10)">10с</button>
-                    <button class="seg-btn" id="ld-15" onclick="setOpt('lyricDelay', 15)">15с</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="bento-tiles">
-              <div class="set-row tile" data-tile-sw="sw-liveVisualizer">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><line x1="6" y1="20" x2="6" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="18" y1="20" x2="18" y2="14"/></svg></div>
-                  <button class="switch" id="sw-liveVisualizer" onclick="toggleSetting('liveVisualizer')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">Живой визуализатор</div><div class="set-desc">Волна пульсирует в такт басам</div></div>
-              </div>
-
-              <div class="set-row tile" data-tile-sw="sw-normalizeVolume">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></div>
-                  <button class="switch" id="sw-normalizeVolume" onclick="toggleSetting('normalizeVolume')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">Нормализация звука</div><div class="set-desc">Выравнивает тихие и громкие треки</div></div>
-              </div>
-
-              <div class="set-row tile" data-tile-sw="sw-crossfade">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/></svg></div>
-                  <button class="switch" id="sw-crossfade" onclick="toggleSetting('crossfade')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">Кроссфейд</div><div class="set-desc">Плавный переход при смене трека</div></div>
-              </div>
-
-              <div class="set-row tile" data-tile-sw="sw-lyricBlur">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h14"/></svg></div>
-                  <button class="switch" id="sw-lyricBlur" onclick="toggleSetting('lyricBlur')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">Фокус текста</div><div class="set-desc">Размытие неактивных строк караоке</div></div>
-              </div>
-
-              <div class="set-row tile" data-tile-sw="sw-autoRadio">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49"/></svg></div>
-                  <button class="switch" id="sw-autoRadio" onclick="toggleSetting('autoRadio')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">Авто-радио</div><div class="set-desc">Подгружать похожие в конце очереди</div></div>
-              </div>
-
-              <div class="set-row tile" data-tile-sw="sw-keepSpeed">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div>
-                  <button class="switch" id="sw-keepSpeed" onclick="toggleSetting('keepSpeed')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">Сохранять скорость</div><div class="set-desc">Не сбрасывать 0.75x–1.5x на новом треке</div></div>
-              </div>
-
-              <div class="set-row tile" data-tile-sw="sw-minimizeToTray">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></div>
-                  <button class="switch" id="sw-minimizeToTray" onclick="toggleSetting('minimizeToTray')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">Сворачивать в трей</div><div class="set-desc">Музыка продолжает играть после закрытия</div></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 3. МИНИ-ПЛЕЕР -->
-          <div class="set-pane" id="spane-mini">
-            <div class="mini-stage">
-              <div class="mini-stage-label">Живое превью мини-плеера</div>
-              <div class="mini-preview-card" id="miniPreviewCard" data-prog-style="line" data-border-anim="none">
-                <div class="mpv-bg-fill"></div>
-                <div class="mini-drag" style="cursor:default;">
-                  <img class="mini-cover" id="mpvCover" src="" />
-                  <div class="mini-info">
-                    <div class="mini-t" id="mpvTitle">Midnight Echoes</div>
-                    <div class="mini-a" id="mpvArtist">Dusk Player</div>
-                  </div>
-                </div>
-                <div class="mini-ctrls">
-                  <div class="ctrl-btn" style="pointer-events:none;"><svg viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg></div>
-                  <div class="play-main" style="width:30px; height:30px; pointer-events:none;"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></div>
-                  <div class="ctrl-btn" style="pointer-events:none;"><svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg></div>
-                </div>
-                <div class="mpv-line"><i></i></div>
-                <div class="mpv-wave" id="mpvWaveBars"></div>
-              </div>
-              <div class="btn-row">
-                <button class="primary-btn" onclick="toggleMiniMode(true)">Открыть мини-плеер</button>
-                <button class="ghost-btn" onclick="resetMiniPosition()">Сбросить позицию окна</button>
-              </div>
-            </div>
-
-            <div class="bento-2">
-              <div class="set-card">
-                <div class="set-card-title">
-                  <svg viewBox="0 0 24 24"><line x1="4" y1="12" x2="20" y2="12"/></svg>
-                  Полоса прогресса
-                </div>
-                <div class="visual-grid vg-4">
-                  <button class="visual-card" id="mp-line" onclick="setOpt('miniProgStyle', 'line')">
-                    <div class="vc-mini m-line"></div>
-                    <span>Линия</span>
-                  </button>
-                  <button class="visual-card" id="mp-fill" onclick="setOpt('miniProgStyle', 'fill')">
-                    <div class="vc-mini m-fill"></div>
-                    <span>Заливка</span>
-                  </button>
-                  <button class="visual-card" id="mp-wave" onclick="setOpt('miniProgStyle', 'wave')">
-                    <div class="vc-mini m-wave">
-                      <i style="height:35%"></i><i style="height:75%"></i><i style="height:50%"></i><i style="height:95%"></i><i style="height:60%"></i><i style="height:40%"></i>
-                    </div>
-                    <span>Волна</span>
-                  </button>
-                  <button class="visual-card" id="mp-none" onclick="setOpt('miniProgStyle', 'none')">
-                    <div class="vc-mini m-none"></div>
-                    <span>Скрыть</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="set-card">
-                <div class="set-card-title">
-                  <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-                  Анимация рамки
-                </div>
-                <div class="visual-grid vg-5">
-                  <button class="visual-card" id="mb-none" onclick="setOpt('miniBorderAnim', 'none')">
-                    <div class="vc-anim a-none"></div>
-                    <span>Выкл</span>
-                  </button>
-                  <button class="visual-card" id="mb-neon" onclick="setOpt('miniBorderAnim', 'neon')">
-                    <div class="vc-anim a-neon"></div>
-                    <span>Неон</span>
-                  </button>
-                  <button class="visual-card" id="mb-pulse" onclick="setOpt('miniBorderAnim', 'pulse')">
-                    <div class="vc-anim a-pulse"></div>
-                    <span>Пульс</span>
-                  </button>
-                  <button class="visual-card" id="mb-aurora" onclick="setOpt('miniBorderAnim', 'aurora')">
-                    <div class="vc-anim a-aurora"></div>
-                    <span>Перелив</span>
-                  </button>
-                  <button class="visual-card" id="mb-edges" onclick="setOpt('miniBorderAnim', 'edges')">
-                    <div class="vc-anim a-edges"></div>
-                    <span>Края</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div class="set-card">
-              <div class="set-row">
-                <div class="set-info">
-                  <div class="set-name">Закреплять поверх всех окон</div>
-                  <div class="set-desc">Мини-плеер остаётся видимым поверх браузера и игр (можно переключать булавкой в окне)</div>
-                </div>
-                <button class="switch" id="sw-miniPinned" onclick="toggleMiniPin()"></button>
-              </div>
-            </div>
-          </div>
-
-          <!-- 4. ГОРЯЧИЕ КЛАВИШИ -->
-          <div class="set-pane" id="spane-hotkeys">
-            <div class="set-card">
-              <div class="set-card-head">
-                <div class="set-card-title">
-                  <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 16h10"/></svg>
-                  Внутри приложения
-                </div>
-                <button class="ghost-btn" onclick="resetHotkeys()">Сбросить</button>
-              </div>
-              <div class="hotkey-grid" id="hotkeysList"></div>
-            </div>
-
-            <div class="set-card">
-              <div class="set-card-head">
-                <div class="set-card-title">
-                  <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/></svg>
-                  Глобальные (в играх и трее)
-                </div>
-                <div style="display:flex; align-items:center; gap:10px;">
-                  <button class="switch" id="sw-globalHotkeysEnabled" onclick="toggleSetting('globalHotkeysEnabled')"></button>
-                  <button class="ghost-btn" onclick="resetGlobalHotkeys()">Сбросить</button>
-                </div>
-              </div>
-              <div class="hotkey-grid" id="globalHotkeysList"></div>
-            </div>
-          </div>
-
-          <!-- 5. ПЛОЩАДКИ -->
-          <div class="set-pane" id="spane-integrations">
-            <div class="bento-tiles cols-3">
-              <div class="set-row tile" data-tile-sw="sw-srcYt">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>
-                  <button class="switch" id="sw-srcYt" onclick="toggleSetting('srcYt')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">YouTube Music</div><div class="set-desc">Основной каталог без ключей</div></div>
-              </div>
-              <div class="set-row tile" data-tile-sw="sw-srcSc">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></div>
-                  <button class="switch" id="sw-srcSc" onclick="toggleSetting('srcSc')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">SoundCloud</div><div class="set-desc">Ремиксы, андеграунд, редкие треки</div></div>
-              </div>
-              <div class="set-row tile" data-tile-sw="sw-srcSp">
-                <div class="tile-top">
-                  <div class="tile-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14.5c2.5-1 5.5-1 8 0"/><path d="M7 11.5c3-1.2 7-1.2 10 0"/></svg></div>
-                  <button class="switch" id="sw-srcSp" onclick="toggleSetting('srcSp')"></button>
-                </div>
-                <div class="set-info"><div class="set-name">Spotify</div><div class="set-desc">Поиск по базе Spotify (по ключам)</div></div>
-              </div>
-            </div>
-
-            <div class="bento-3">
-              <div class="set-card brand-dc">
-                <div class="set-card-head">
-                  <div class="set-card-title">Discord RPC</div>
-                  <span class="status-pill" id="dcStatusPill">Не настроен</span>
-                </div>
-                <div class="set-row">
-                  <div class="set-info"><div class="set-name">Показывать трек</div></div>
-                  <button class="switch" id="sw-discordRpc" onclick="toggleSetting('discordRpc')"></button>
-                </div>
-                <div class="field-grid">
-                  <input class="set-input" id="dcClientIdInput" placeholder="Discord Application ID" />
-                  <div class="btn-row">
-                    <button class="primary-btn" onclick="saveDiscordClientId()">Сохранить</button>
-                    <button class="ghost-btn danger" onclick="clearDiscordClientId()">Отключить</button>
-                  </div>
-                </div>
-                <details class="guide-details">
-                  <summary>Как получить Application ID?</summary>
-                  <ol>
-                    <li>Открой <code>discord.com/developers/applications</code> → <strong>New Application</strong>.</li>
-                    <li>Назови <code>Dusk</code> и скопируй <strong>Application ID</strong>.</li>
-                  </ol>
-                </details>
-              </div>
-
-              <div class="set-card brand-sp">
-                <div class="set-card-head">
-                  <div class="set-card-title">Spotify API</div>
-                  <span class="status-pill" id="spStatusPill">Не подключён</span>
-                </div>
-                <div class="field-grid">
-                  <input class="set-input" id="spClientIdInput" placeholder="Spotify Client ID" />
-                  <input class="set-input" id="spClientSecretInput" type="password" placeholder="Spotify Client Secret" />
-                  <div class="btn-row">
-                    <button class="primary-btn" onclick="saveSpotifyCreds()">Подключить</button>
-                    <button class="ghost-btn danger" onclick="clearSpotifyCreds()">Отключить</button>
-                  </div>
-                </div>
-                <details class="guide-details">
-                  <summary>Как получить ключи Spotify?</summary>
-                  <ol>
-                    <li>Открой <code>developer.spotify.com/dashboard</code> → <strong>Create app</strong>.</li>
-                    <li>Укажи <code>http://127.0.0.1:8000/callback</code>, отметь <strong>Web API</strong>.</li>
-                    <li>Скопируй <strong>Client ID</strong> и <strong>Client Secret</strong>.</li>
-                  </ol>
-                </details>
-              </div>
-
-              <div class="set-card brand-sc">
-                <div class="set-card-head">
-                  <div class="set-card-title">SoundCloud</div>
-                  <span class="status-pill ok" id="scStatusPill">Без аккаунта</span>
-                </div>
-                <div class="field-grid">
-                  <input class="set-input" id="scTokenInput" type="password" placeholder="oauth_token (опционально)" />
-                  <div class="btn-row">
-                    <button class="primary-btn" onclick="saveSoundCloudToken()">Сохранить</button>
-                    <button class="ghost-btn danger" onclick="clearSoundCloudToken()">Удалить</button>
-                  </div>
-                </div>
-                <details class="guide-details">
-                  <summary>Где взять oauth_token?</summary>
-                  <ol>
-                    <li>На <code>soundcloud.com</code> нажми <code>F12</code> → <strong>Application → Cookies</strong>.</li>
-                    <li>Скопируй значение <code>oauth_token</code>.</li>
-                  </ol>
-                </details>
-              </div>
-            </div>
-          </div>
-
-          <!-- 6. ДАННЫЕ И ОБНОВЛЕНИЯ -->
-          <div class="set-pane" id="spane-data">
-            <div class="set-card dusk-hero">
-              <div class="dusk-hero-left">
-                <div class="dusk-hero-logo">
-                  <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-                </div>
+            <!-- 1. ОФОРМЛЕНИЕ -->
+            <div class="set-pane active" id="spane-appearance">
+              <div class="set-pane-head">
                 <div>
-                  <div class="dusk-hero-title">Dusk <span class="status-pill" id="verPill" style="cursor:pointer;" onclick="openChangelogModal()" title="Открыть историю версий">v0.3.0</span></div>
-                  <div class="dusk-hero-sub" id="updateStatusText">Автообновление через GitHub Releases</div>
+                  <h2 class="set-pane-title">Оформление</h2>
+                  <div class="set-pane-sub">Тема, акцентный цвет и расположение панелей</div>
                 </div>
               </div>
-              <div class="dusk-hero-right">
-                <button class="ghost-btn" onclick="openChangelogModal()">История версий</button>
-                <button class="primary-btn" onclick="checkForUpdates(false)">Проверить</button>
-                <button class="primary-btn" id="installUpdateBtn" style="display:none; background:#10b981;" onclick="installLatestUpdate()">Установить</button>
+
+              <div class="set-group">
+                <div class="set-group-title">Тема и цвет</div>
+                <div class="set-list">
+                  <div class="set-block">
+                    <div class="visual-grid vg-3">
+                      <button class="visual-card" id="th-midnight" onclick="setOpt('theme', 'midnight')">
+                        <div class="vc-win vc-midnight"><i></i><b></b><u></u></div>
+                        <span>Полночь</span>
+                      </button>
+                      <button class="visual-card" id="th-oled" onclick="setOpt('theme', 'oled')">
+                        <div class="vc-win vc-oled"><i></i><b></b><u></u></div>
+                        <span>OLED</span>
+                      </button>
+                      <button class="visual-card" id="th-graphite" onclick="setOpt('theme', 'graphite')">
+                        <div class="vc-win vc-graphite"><i></i><b></b><u></u></div>
+                        <span>Графит</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Цвет из обложки</div>
+                      <div class="set-desc">Подстраивает акцент под текущий трек</div>
+                    </div>
+                    <button class="switch" id="sw-coverAccent" onclick="toggleSetting('coverAccent')"></button>
+                  </div>
+                  <div class="set-row" id="fixedColorRow">
+                    <div class="set-info"><div class="set-name">Фиксированный акцент</div></div>
+                    <div class="swatch-row" id="colorSwatches"></div>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Фоновое свечение</div>
+                      <div class="set-desc">Мягкий цветной градиент и тень обложки</div>
+                    </div>
+                    <button class="switch" id="sw-ambientGlow" onclick="toggleSetting('ambientGlow')"></button>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Скрыть бейджи источников</div>
+                      <div class="set-desc">Убрать метки YT Music / SoundCloud в списках</div>
+                    </div>
+                    <button class="switch" id="sw-hideBadges" onclick="toggleSetting('hideBadges')"></button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="set-group">
+                <div class="set-group-title">Макет окна</div>
+                <div class="set-list">
+                  <div class="set-block">
+                    <div class="set-block-lbl">Основной режим</div>
+                    <div class="visual-grid vg-2">
+                      <button class="visual-card" id="plm-sidebar" onclick="setOpt('playerLayout', 'sidebar')">
+                        <div class="vc-lay"><i style="width:18%"></i><i style="flex:1"></i><b style="width:28%"></b></div>
+                        <span>Боковая панель</span>
+                      </button>
+                      <button class="visual-card" id="plm-standard" onclick="setOpt('playerLayout', 'standard')">
+                        <div class="vc-lay"><i style="width:20%"></i><b style="flex:1"></b></div>
+                        <span>На весь экран</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="set-block">
+                    <div class="set-block-lbl">Полноэкранный плеер (Zen)</div>
+                    <div class="visual-grid vg-2">
+                      <button class="visual-card" id="zn-split" onclick="setOpt('zenLayout', 'split')">
+                        <div class="vc-lay"><b style="flex:1"></b><i style="flex:1"></i></div>
+                        <span>С вкладками</span>
+                      </button>
+                      <button class="visual-card" id="zn-cover" onclick="setOpt('zenLayout', 'cover')">
+                        <div class="vc-lay" style="justify-content:center;"><b style="width:38%"></b></div>
+                        <span>Только обложка</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="set-row" id="rightOpenRow">
+                    <div class="set-info">
+                      <div class="set-name">Боковая панель плеера</div>
+                      <div class="set-desc">Очередь, текст и похожие треки сбоку</div>
+                    </div>
+                    <button class="switch" id="sw-rightOpen" onclick="toggleRightPanel()"></button>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Поменять панели местами</div>
+                      <div class="set-desc">Перенести боковой плеер налево, а меню направо</div>
+                    </div>
+                    <button class="switch" id="sw-swapPanels" onclick="toggleSetting('swapPanels')"></button>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div class="set-card">
-              <div class="set-card-title">
-                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg>
-                Запуск и окно
+            <!-- 2. ПЛЕЕР И ЗВУК -->
+            <div class="set-pane" id="spane-player">
+              <div class="set-pane-head">
+                <div>
+                  <h2 class="set-pane-title">Плеер и звук</h2>
+                  <div class="set-pane-sub">Вывод аудио, визуализация и поведение воспроизведения</div>
+                </div>
+                <button class="primary-btn" onclick="openEqModal()">Эквалайзер</button>
               </div>
-              <div class="set-row">
-                <div class="set-info">
-                  <div class="set-name">Стартовая вкладка</div>
-                  <div class="set-desc">Экран, который открывается при запуске Dusk</div>
-                </div>
-                <div class="seg-group">
-                  <button class="seg-btn" id="st-home" onclick="setOpt('startTab', 'home')">Главная</button>
-                  <button class="seg-btn" id="st-library" onclick="setOpt('startTab', 'library')">Библиотека</button>
-                  <button class="seg-btn" id="st-history" onclick="setOpt('startTab', 'history')">История</button>
+
+              <div class="set-group">
+                <div class="set-group-title">Звук и вывод</div>
+                <div class="set-list">
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Устройство вывода</div>
+                      <div class="set-desc">Колонки или наушники для воспроизведения Dusk</div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                      <select class="set-select" id="audioOutputSelect" onchange="applyAudioSink(this.value)">
+                        <option value="">По умолчанию (система)</option>
+                      </select>
+                      <button class="ghost-btn" onclick="loadAudioOutputs(true)">Обновить</button>
+                    </div>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Нормализация громкости</div>
+                      <div class="set-desc">Выравнивает тихие и громкие треки</div>
+                    </div>
+                    <button class="switch" id="sw-normalizeVolume" onclick="toggleSetting('normalizeVolume')"></button>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Кроссфейд</div>
+                      <div class="set-desc">Плавный переход при смене трека</div>
+                    </div>
+                    <button class="switch" id="sw-crossfade" onclick="toggleSetting('crossfade')"></button>
+                  </div>
                 </div>
               </div>
-              <div class="set-row">
-                <div class="set-info">
-                  <div class="set-name">Запускать вместе с Windows</div>
-                  <div class="set-desc">Автоматически открывать Dusk при входе в систему</div>
+
+              <div class="set-group">
+                <div class="set-group-title">Полоса перемотки</div>
+                <div class="set-list">
+                  <div class="set-block">
+                    <div class="visual-grid vg-3">
+                      <button class="visual-card" id="sk-wave" onclick="setOpt('seekStyle', 'wave')">
+                        <div class="vc-seek wave">
+                          <i style="height:40%"></i><i style="height:85%"></i><i style="height:55%"></i>
+                          <i style="height:100%"></i><i style="height:65%"></i><i style="height:90%"></i><i style="height:45%"></i>
+                        </div>
+                        <span>Живая волна</span>
+                      </button>
+                      <button class="visual-card" id="sk-curve" onclick="setOpt('seekStyle', 'curve')">
+                        <div class="vc-seek curve">
+                          <svg viewBox="0 0 100 24"><path d="M2 12 Q 14 2, 26 12 T 50 12 T 74 12 T 98 12"/></svg>
+                        </div>
+                        <span>Жидкая кривая</span>
+                      </button>
+                      <button class="visual-card" id="sk-line" onclick="setOpt('seekStyle', 'line')">
+                        <div class="vc-seek line"><i></i><b></b></div>
+                        <span>Неоновая линия</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Живой визуализатор</div>
+                      <div class="set-desc">Полоса реагирует на частоты в реальном времени</div>
+                    </div>
+                    <button class="switch" id="sw-liveVisualizer" onclick="toggleSetting('liveVisualizer')"></button>
+                  </div>
                 </div>
-                <button class="switch" id="sw-autostart" onclick="toggleAutostart()"></button>
+              </div>
+
+              <div class="set-group">
+                <div class="set-group-title">Воспроизведение и текст</div>
+                <div class="set-list">
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Авто-радио</div>
+                      <div class="set-desc">Подгружать похожие треки в конце очереди</div>
+                    </div>
+                    <button class="switch" id="sw-autoRadio" onclick="toggleSetting('autoRadio')"></button>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Сохранять скорость</div>
+                      <div class="set-desc">Не сбрасывать 0.75x–1.5x при смене трека</div>
+                    </div>
+                    <button class="switch" id="sw-keepSpeed" onclick="toggleSetting('keepSpeed')"></button>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Фокус текста</div>
+                      <div class="set-desc">Размытие неактивных строк караоке</div>
+                    </div>
+                    <button class="switch" id="sw-lyricBlur" onclick="toggleSetting('lyricBlur')"></button>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Автопрокрутка текста</div>
+                      <div class="set-desc">Возврат к текущей строке после ручного скролла</div>
+                    </div>
+                    <div class="seg-group">
+                      <button class="seg-btn" id="ld-5" onclick="setOpt('lyricDelay', 5)">5с</button>
+                      <button class="seg-btn" id="ld-10" onclick="setOpt('lyricDelay', 10)">10с</button>
+                      <button class="seg-btn" id="ld-15" onclick="setOpt('lyricDelay', 15)">15с</button>
+                    </div>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Кнопка таймера сна</div>
+                      <div class="set-desc">Выбор через меню или быстрый перебор кликом</div>
+                    </div>
+                    <div class="seg-group">
+                      <button class="seg-btn" id="tm-menu" onclick="setOpt('timerMode', 'menu')">Меню</button>
+                      <button class="seg-btn" id="tm-cycle" onclick="setOpt('timerMode', 'cycle')">Клик</button>
+                    </div>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Сворачивать в трей</div>
+                      <div class="set-desc">Музыка продолжает играть после закрытия окна</div>
+                    </div>
+                    <button class="switch" id="sw-minimizeToTray" onclick="toggleSetting('minimizeToTray')"></button>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div class="bento-2">
-              <div class="set-card">
-                <div class="set-card-title">
-                  <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                  Бэкап и импорт
+            <!-- 3. МИНИ-ПЛЕЕР -->
+            <div class="set-pane" id="spane-mini">
+              <div class="set-pane-head">
+                <div>
+                  <h2 class="set-pane-title">Мини-плеер</h2>
+                  <div class="set-pane-sub">Компактное окно поверх браузера и игр</div>
                 </div>
                 <div class="btn-row">
-                  <button class="primary-btn" onclick="openImportModal()">Импорт по ссылке</button>
-                  <button class="ghost-btn" onclick="exportBackup()">Экспорт (JSON)</button>
-                  <button class="ghost-btn" onclick="document.getElementById('importFile').click()">Импорт файла</button>
+                  <button class="ghost-btn" onclick="resetMiniPosition()">Сбросить позицию</button>
+                  <button class="primary-btn" onclick="closeSettings(); toggleMiniMode(true)">Открыть</button>
                 </div>
               </div>
 
-              <div class="set-card">
-                <div class="set-card-title">
-                  <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-                  Хранилище и сброс
+              <div class="mini-stage">
+                <div class="mini-preview-card" id="miniPreviewCard" data-prog-style="line" data-border-anim="none">
+                  <div class="mpv-bg-fill"></div>
+                  <div class="mini-drag" style="cursor:default;">
+                    <img class="mini-cover" id="mpvCover" src="" />
+                    <div class="mini-info">
+                      <div class="mini-t" id="mpvTitle">Midnight Echoes</div>
+                      <div class="mini-a" id="mpvArtist">Dusk Player</div>
+                    </div>
+                  </div>
+                  <div class="mini-ctrls">
+                    <div class="ctrl-btn" style="pointer-events:none;"><svg viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg></div>
+                    <div class="play-main" style="width:30px; height:30px; pointer-events:none;"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></div>
+                    <div class="ctrl-btn" style="pointer-events:none;"><svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg></div>
+                  </div>
+                  <div class="mpv-line"><i></i></div>
+                  <div class="mpv-wave" id="mpvWaveBars"></div>
                 </div>
-                <div class="btn-row">
-                  <button class="ghost-btn danger" onclick="clearOfflineCache()">Очистить офлайн-кэш</button>
-                  <button class="ghost-btn danger" onclick="resetAllSettings()">Сбросить настройки</button>
+              </div>
+
+              <div class="set-group">
+                <div class="set-group-title">Внешний вид и поведение</div>
+                <div class="set-list">
+                  <div class="set-block">
+                    <div class="set-block-lbl">Полоса прогресса</div>
+                    <div class="visual-grid vg-4">
+                      <button class="visual-card" id="mp-line" onclick="setOpt('miniProgStyle', 'line')">
+                        <div class="vc-mini m-line"></div>
+                        <span>Линия</span>
+                      </button>
+                      <button class="visual-card" id="mp-fill" onclick="setOpt('miniProgStyle', 'fill')">
+                        <div class="vc-mini m-fill"></div>
+                        <span>Заливка</span>
+                      </button>
+                      <button class="visual-card" id="mp-wave" onclick="setOpt('miniProgStyle', 'wave')">
+                        <div class="vc-mini m-wave">
+                          <i style="height:35%"></i><i style="height:75%"></i><i style="height:50%"></i><i style="height:95%"></i><i style="height:60%"></i><i style="height:40%"></i>
+                        </div>
+                        <span>Волна</span>
+                      </button>
+                      <button class="visual-card" id="mp-none" onclick="setOpt('miniProgStyle', 'none')">
+                        <div class="vc-mini m-none"></div>
+                        <span>Скрыть</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="set-block">
+                    <div class="set-block-lbl">Анимация рамки</div>
+                    <div class="visual-grid vg-5">
+                      <button class="visual-card" id="mb-none" onclick="setOpt('miniBorderAnim', 'none')">
+                        <div class="vc-anim a-none"></div>
+                        <span>Выкл</span>
+                      </button>
+                      <button class="visual-card" id="mb-neon" onclick="setOpt('miniBorderAnim', 'neon')">
+                        <div class="vc-anim a-neon"></div>
+                        <span>Неон</span>
+                      </button>
+                      <button class="visual-card" id="mb-pulse" onclick="setOpt('miniBorderAnim', 'pulse')">
+                        <div class="vc-anim a-pulse"></div>
+                        <span>Пульс</span>
+                      </button>
+                      <button class="visual-card" id="mb-aurora" onclick="setOpt('miniBorderAnim', 'aurora')">
+                        <div class="vc-anim a-aurora"></div>
+                        <span>Перелив</span>
+                      </button>
+                      <button class="visual-card" id="mb-edges" onclick="setOpt('miniBorderAnim', 'edges')">
+                        <div class="vc-anim a-edges"></div>
+                        <span>Края</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Закреплять поверх всех окон</div>
+                      <div class="set-desc">Можно также переключать булавкой в самом мини-плеере</div>
+                    </div>
+                    <button class="switch" id="sw-miniPinned" onclick="toggleMiniPin()"></button>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div class="set-card">
-              <div class="set-card-title">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>
-                Скрытые артисты
+            <!-- 4. ГОРЯЧИЕ КЛАВИШИ -->
+            <div class="set-pane" id="spane-hotkeys">
+              <div class="set-pane-head">
+                <div>
+                  <h2 class="set-pane-title">Горячие клавиши</h2>
+                  <div class="set-pane-sub">Нажми на кнопку справа, чтобы назначить новую комбинацию</div>
+                </div>
               </div>
-              <div class="blocked-list" id="blockedArtistsBox"></div>
+
+              <div class="set-group">
+                <div class="set-group-head">
+                  <div class="set-group-title">Внутри приложения</div>
+                  <button class="ghost-btn" onclick="resetHotkeys()">Сбросить</button>
+                </div>
+                <div class="set-list">
+                  <div class="hotkey-grid" id="hotkeysList"></div>
+                </div>
+              </div>
+
+              <div class="set-group">
+                <div class="set-group-head">
+                  <div class="set-group-title">Глобальные (в играх и трее)</div>
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <button class="switch" id="sw-globalHotkeysEnabled" onclick="toggleSetting('globalHotkeysEnabled')"></button>
+                    <button class="ghost-btn" onclick="resetGlobalHotkeys()">Сбросить</button>
+                  </div>
+                </div>
+                <div class="set-list">
+                  <div class="hotkey-grid" id="globalHotkeysList"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5. ПЛОЩАДКИ -->
+            <div class="set-pane" id="spane-integrations">
+              <div class="set-pane-head">
+                <div>
+                  <h2 class="set-pane-title">Площадки и интеграции</h2>
+                  <div class="set-pane-sub">Источники поиска и подключение внешних сервисов</div>
+                </div>
+              </div>
+
+              <div class="set-group">
+                <div class="set-group-title">Источники поиска</div>
+                <div class="set-list">
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">YouTube Music</div>
+                      <div class="set-desc">Основной каталог без ключей</div>
+                    </div>
+                    <button class="switch" id="sw-srcYt" onclick="toggleSetting('srcYt')"></button>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">SoundCloud</div>
+                      <div class="set-desc">Ремиксы, андеграунд и редкие треки</div>
+                    </div>
+                    <button class="switch" id="sw-srcSc" onclick="toggleSetting('srcSc')"></button>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Spotify</div>
+                      <div class="set-desc">Поиск по базе Spotify (требуются ключи API)</div>
+                    </div>
+                    <button class="switch" id="sw-srcSp" onclick="toggleSetting('srcSp')"></button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="set-group">
+                <div class="set-group-title">Подключения</div>
+
+                <div class="set-int-card">
+                  <div class="set-card-head">
+                    <div class="set-name">Discord Rich Presence</div>
+                    <span class="status-pill" id="dcStatusPill">Не настроен</span>
+                  </div>
+                  <div class="set-row" style="padding:4px 0; border:none;">
+                    <div class="set-info"><div class="set-desc" style="margin:0;">Показывать текущий трек в статусе Discord</div></div>
+                    <button class="switch" id="sw-discordRpc" onclick="toggleSetting('discordRpc')"></button>
+                  </div>
+                  <div class="field-grid">
+                    <input class="set-input" id="dcClientIdInput" placeholder="Discord Application ID" />
+                    <div class="btn-row">
+                      <button class="primary-btn" onclick="saveDiscordClientId()">Сохранить</button>
+                      <button class="ghost-btn danger" onclick="clearDiscordClientId()">Отключить</button>
+                    </div>
+                  </div>
+                  <details class="guide-details">
+                    <summary>Как получить Application ID?</summary>
+                    <ol>
+                      <li>Открой <code>discord.com/developers/applications</code> → <strong>New Application</strong>.</li>
+                      <li>Назови <code>Dusk</code> и скопируй <strong>Application ID</strong>.</li>
+                    </ol>
+                  </details>
+                </div>
+
+                <div class="set-int-card">
+                  <div class="set-card-head">
+                    <div class="set-name">Spotify API</div>
+                    <span class="status-pill" id="spStatusPill">Не подключён</span>
+                  </div>
+                  <div class="field-grid">
+                    <input class="set-input" id="spClientIdInput" placeholder="Spotify Client ID" />
+                    <input class="set-input" id="spClientSecretInput" type="password" placeholder="Spotify Client Secret" />
+                    <div class="btn-row">
+                      <button class="primary-btn" onclick="saveSpotifyCreds()">Подключить</button>
+                      <button class="ghost-btn danger" onclick="clearSpotifyCreds()">Отключить</button>
+                    </div>
+                  </div>
+                  <details class="guide-details">
+                    <summary>Как получить ключи Spotify?</summary>
+                    <ol>
+                      <li>Открой <code>developer.spotify.com/dashboard</code> → <strong>Create app</strong>.</li>
+                      <li>Укажи <code>http://127.0.0.1:8000/callback</code>, отметь <strong>Web API</strong>.</li>
+                      <li>Скопируй <strong>Client ID</strong> и <strong>Client Secret</strong>.</li>
+                    </ol>
+                  </details>
+                </div>
+
+                <div class="set-int-card">
+                  <div class="set-card-head">
+                    <div class="set-name">SoundCloud</div>
+                    <span class="status-pill ok" id="scStatusPill">Без аккаунта</span>
+                  </div>
+                  <div class="field-grid">
+                    <input class="set-input" id="scTokenInput" type="password" placeholder="oauth_token (опционально)" />
+                    <div class="btn-row">
+                      <button class="primary-btn" onclick="saveSoundCloudToken()">Сохранить</button>
+                      <button class="ghost-btn danger" onclick="clearSoundCloudToken()">Удалить</button>
+                    </div>
+                  </div>
+                  <details class="guide-details">
+                    <summary>Где взять oauth_token?</summary>
+                    <ol>
+                      <li>На <code>soundcloud.com</code> нажми <code>F12</code> → <strong>Application → Cookies</strong>.</li>
+                      <li>Скопируй значение <code>oauth_token</code>.</li>
+                    </ol>
+                  </details>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. СИСТЕМА -->
+            <div class="set-pane" id="spane-data">
+              <div class="set-pane-head">
+                <div>
+                  <h2 class="set-pane-title">Система</h2>
+                  <div class="set-pane-sub">Обновления, автозапуск, резервные копии и кэш</div>
+                </div>
+              </div>
+
+              <div class="dusk-hero">
+                <div class="dusk-hero-left">
+                  <div class="dusk-hero-logo">
+                    <svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                  </div>
+                  <div>
+                    <div class="dusk-hero-title">Dusk <span class="status-pill" id="verPill" style="cursor:pointer;" onclick="openChangelogModal()" title="Открыть историю версий">v0.4.0</span></div>
+                    <div class="dusk-hero-sub" id="updateStatusText">Автообновление через GitHub Releases</div>
+                  </div>
+                </div>
+                <div class="dusk-hero-right">
+                  <button class="ghost-btn" onclick="openChangelogModal()">История версий</button>
+                  <button class="primary-btn" onclick="checkForUpdates(false)">Проверить</button>
+                  <button class="primary-btn" id="installUpdateBtn" style="display:none; background:#10b981;" onclick="installLatestUpdate()">Установить</button>
+                </div>
+              </div>
+
+              <div class="set-group">
+                <div class="set-group-title">Запуск и окно</div>
+                <div class="set-list">
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Стартовая вкладка</div>
+                      <div class="set-desc">Экран, который открывается при запуске Dusk</div>
+                    </div>
+                    <div class="seg-group">
+                      <button class="seg-btn" id="st-home" onclick="setOpt('startTab', 'home')">Главная</button>
+                      <button class="seg-btn" id="st-library" onclick="setOpt('startTab', 'library')">Библиотека</button>
+                      <button class="seg-btn" id="st-history" onclick="setOpt('startTab', 'history')">История</button>
+                    </div>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Запускать вместе с Windows</div>
+                      <div class="set-desc">Автоматически открывать Dusk при входе в систему</div>
+                    </div>
+                    <button class="switch" id="sw-autostart" onclick="toggleAutostart()"></button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="set-group">
+                <div class="set-group-title">Данные и хранилище</div>
+                <div class="set-list">
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Резервная копия и импорт</div>
+                      <div class="set-desc">Перенос плейлистов по ссылке или через JSON / CSV</div>
+                    </div>
+                    <div class="btn-row">
+                      <button class="ghost-btn" onclick="openImportModal()">Импорт</button>
+                      <button class="ghost-btn" onclick="exportBackup()">Экспорт</button>
+                      <button class="ghost-btn" onclick="document.getElementById('importFile').click()">Файл</button>
+                    </div>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Офлайн-кэш</div>
+                      <div class="set-desc">Удалить все сохранённые треки с диска</div>
+                    </div>
+                    <button class="ghost-btn danger" onclick="clearOfflineCache()">Очистить кэш</button>
+                  </div>
+                  <div class="set-row">
+                    <div class="set-info">
+                      <div class="set-name">Сброс настроек</div>
+                      <div class="set-desc">Вернуть оформление и параметры плеера по умолчанию</div>
+                    </div>
+                    <button class="ghost-btn danger" onclick="resetAllSettings()">Сбросить</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="set-group">
+                <div class="set-group-title">Скрытые артисты</div>
+                <div class="set-list">
+                  <div class="set-block">
+                    <div class="blocked-list" id="blockedArtistsBox"></div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -5191,12 +5372,9 @@ document.getElementById('settingsView').addEventListener('click', (e) => {
   }
 }, { passive: false });
 
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) cancelAnimationFrame(vizRaf);
-  else if (!audio.paused && settings.liveVisualizer) startVisualizer();
-});
-
 if (!settings.miniProgStyle) settings.miniProgStyle = 'line';
+    if (!settings.miniBorderAnim) settings.miniBorderAnim = 'none';
+
     let staticWaveHeights = new Array(WAVE_COUNT).fill(0.45);
     let smoothBins = new Array(WAVE_COUNT).fill(0.2);
     let hoverWaveRatio = -1;
@@ -5215,8 +5393,18 @@ if (!settings.miniProgStyle) settings.miniProgStyle = 'line';
         const curr = vizData[bin] || 0;
         const next = vizData[Math.min(maxBin, bin + 1)] || 0;
         const avg = (prev * 0.25 + curr * 0.5 + next * 0.25) / 255;
-        const trebleBoost = 0.85 + norm * 0.65;
-        out[i] = Math.min(1, avg * trebleBoost);
+        out[i] = Math.min(1, avg * (0.85 + norm * 0.65));
+      }
+      return out;
+    }
+
+    function getIdleSpectrum(count, now) {
+      const t = now / 900;
+      const out = new Array(count);
+      for (let i = 0; i < count; i++) {
+        const w1 = 0.5 + 0.5 * Math.sin(t * 2.2 - i * 0.28);
+        const w2 = 0.5 + 0.5 * Math.cos(t * 1.3 + i * 0.17);
+        out[i] = 0.15 + (w1 * 0.6 + w2 * 0.4) * 0.42;
       }
       return out;
     }
@@ -5238,327 +5426,17 @@ if (!settings.miniProgStyle) settings.miniProgStyle = 'line';
       if (!ref) return;
       const { wrap, canvas } = ref;
       const style = settings.seekStyle || 'wave';
-      if (style === 'line') {
-        wrap.classList.remove('canvas-viz');
-        return;
-      }
+      if (style === 'line') { wrap.classList.remove('canvas-viz'); return; }
 
       wrap.classList.add('canvas-viz');
       const dpr = window.devicePixelRatio || 1;
-      const w = wrap.clientWidth;
-      const h = wrap.clientHeight;
-      if (w <= 0 || h <= 0) return;
-
-      const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
-      if (canvas.width !== cw || canvas.height !== ch) {
-        canvas.width = cw;
-        canvas.height = ch;
-      }
-      const ctx = canvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-
-      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#fbbf24';
-      const ratio = ratioOverride !== null ? ratioOverride : (audio.duration ? audio.currentTime / audio.duration : lastSeekRatio);
-      const splitX = Math.max(0, Math.min(w, ratio * w));
-
-      const vals = new Array(WAVE_COUNT);
-      for (let i = 0; i < WAVE_COUNT; i++) {
-        const target = liveVals ? (0.16 + liveVals[i] * 0.84) : staticWaveHeights[i];
-        smoothBins[i] = smoothBins[i] + (target - smoothBins[i]) * (liveVals ? 0.35 : 0.6);
-        vals[i] = smoothBins[i];
-      }
-
-      if (style === 'wave') {
-        const gap = 3;
-        const barW = Math.max(2, (w - gap * (WAVE_COUNT - 1)) / WAVE_COUNT);
-        const drawBars = (fill) => {
-          ctx.fillStyle = fill;
-          for (let i = 0; i < WAVE_COUNT; i++) {
-            const bh = Math.max(4, vals[i] * (h - 2));
-            const x = i * (barW + gap);
-            const y = (h - bh) / 2;
-            ctx.beginPath();
-            ctx.roundRect(x, y, barW, bh, barW / 2);
-            ctx.fill();
-          }
-        };
-
-        drawBars('rgba(255,255,255,0.18)');
-        if (hoverWaveRatio > ratio) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(splitX, 0, (hoverWaveRatio * w) - splitX, h);
-          ctx.clip();
-          drawBars('rgba(255,255,255,0.38)');
-          ctx.restore();
-        }
-        if (splitX > 0) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(0, 0, splitX, h);
-          ctx.clip();
-          ctx.shadowColor = accent;
-          ctx.shadowBlur = 8;
-          drawBars(accent);
-          ctx.restore();
-        }
-      } else if (style === 'curve') {
-        const mid = h / 2;
-        const pts = vals.map((v, i) => {
-          const x = (i / (WAVE_COUNT - 1)) * w;
-          const sign = i % 2 === 0 ? -1 : 1;
-          const amp = (v - 0.14) * (h * 0.48);
-          return { x, y: mid + sign * amp };
-        });
-
-        const traceCurve = () => {
-          ctx.beginPath();
-          ctx.moveTo(pts[0].x, pts[0].y);
-          for (let i = 0; i < pts.length - 1; i++) {
-            const xc = (pts[i].x + pts[i + 1].x) / 2;
-            const yc = (pts[i].y + pts[i + 1].y) / 2;
-            ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
-          }
-          ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
-        };
-
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = 2.2;
-        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-        traceCurve();
-        ctx.stroke();
-
-        if (hoverWaveRatio > ratio) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(splitX, 0, (hoverWaveRatio * w) - splitX, h);
-          ctx.clip();
-          ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-          traceCurve();
-          ctx.stroke();
-          ctx.restore();
-        }
-
-        if (splitX > 0) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(0, 0, splitX, h);
-          ctx.clip();
-          ctx.strokeStyle = accent;
-          ctx.lineWidth = 2.6;
-          ctx.shadowColor = accent;
-          ctx.shadowBlur = 10;
-          traceCurve();
-          ctx.stroke();
-          ctx.restore();
-        }
-      }
-    }
-
-    function drawMiniWave(ratioOverride = null, liveVals = null) {
-      if ((settings.miniProgStyle || 'line') !== 'wave') return;
-      const canvas = document.getElementById('miniWaveCanvas');
-      if (!canvas) return;
-      const dpr = window.devicePixelRatio || 1;
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      if (w <= 0 || h <= 0) return;
-
-      const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
-      if (canvas.width !== cw || canvas.height !== ch) {
-        canvas.width = cw;
-        canvas.height = ch;
-      }
-      const ctx = canvas.getContext('2d');
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, w, h);
-
-      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#fbbf24';
-      const ratio = ratioOverride !== null ? ratioOverride : (audio.duration ? audio.currentTime / audio.duration : lastSeekRatio);
-      const splitX = Math.max(0, Math.min(w, ratio * w));
-      const count = 42;
-      const gap = 2;
-      const barW = Math.max(2, (w - gap * (count - 1)) / count);
-
-      const drawBars = (fill) => {
-        ctx.fillStyle = fill;
-        for (let i = 0; i < count; i++) {
-          const srcIdx = Math.min(WAVE_COUNT - 1, Math.floor((i / count) * WAVE_COUNT));
-          const v = liveVals ? (0.2 + liveVals[srcIdx] * 0.8) : staticWaveHeights[srcIdx];
-          const bh = Math.max(2, v * (h - 2));
-          ctx.beginPath();
-          ctx.roundRect(i * (barW + gap), h - bh, barW, bh, 1.5);
-          ctx.fill();
-        }
-      };
-
-      drawBars('rgba(255,255,255,0.16)');
-      if (splitX > 0) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, 0, splitX, h);
-        ctx.clip();
-        drawBars(accent);
-        ctx.restore();
-      }
-    }
-
-    initWaveSeek = function(seedText = 'Dusk') {
-      let seed = 0;
-      for (let i = 0; i < seedText.length; i++) seed = (seed * 31 + seedText.charCodeAt(i)) % 10000;
-      for (let i = 0; i < WAVE_COUNT; i++) {
-        seed = (seed * 16807) % 2147483647;
-        const h = (22 + (((seed % 100) / 100) * 58 + Math.sin((i / (WAVE_COUNT - 1)) * Math.PI) * 20)) / 100;
-        staticWaveHeights[i] = Math.min(1, h);
-        smoothBins[i] = staticWaveHeights[i];
-      }
-      const r = audio.duration ? audio.currentTime / audio.duration : 0;
-      updateWaveUI(r);
-    };
-
-    updateWaveUI = function(ratio) {
-      const c = Math.max(0, Math.min(1, ratio || 0));
-      lastSeekRatio = c;
-      document.getElementById('waveNeedle').style.left = `${c * 100}%`;
-      document.getElementById('waveLineFill').style.width = `${c * 100}%`;
-      const mp = document.getElementById('miniProgFill');
-      if (mp) mp.style.width = `${c * 100}%`;
-      const mb = document.getElementById('miniBgFill');
-      if (mb) mb.style.width = `${c * 100}%`;
-      if (audio.paused || !settings.liveVisualizer) {
-        drawMainSeek(c, null);
-        drawMiniWave(c, null);
-      }
-    };
-
-    startVisualizer = function() {
-      cancelAnimationFrame(vizRaf);
-      if (document.hidden) return;
-      if (audio.paused || !settings.liveVisualizer || !analyserNode) {
-        drawMainSeek(null, null);
-        drawMiniWave(null, null);
-        return;
-      }
-
-      const tick = () => {
-        if (audio.paused || !settings.liveVisualizer || document.hidden) {
-          document.getElementById('waveSeek')?.style.setProperty('--beat-glow', '0px');
-          drawMainSeek(null, null);
-          drawMiniWave(null, null);
-          return;
-        }
-        const live = getBalancedSpectrum(WAVE_COUNT);
-        if (isMiniMode) {
-          drawMiniWave(null, live);
-        } else if (settings.seekStyle === 'line') {
-          const bass = live ? (live[0] + live[1] + live[2] + live[3]) / 4 : 0;
-          document.getElementById('waveSeek')?.style.setProperty('--beat-glow', `${Math.round(bass * 18)}px`);
-        } else {
-          drawMainSeek(null, live);
-        }
-        vizRaf = requestAnimationFrame(tick);
-      };
-      vizRaf = requestAnimationFrame(tick);
-    };
-
-    stopVisualizer = function() {
-      cancelAnimationFrame(vizRaf);
-      document.getElementById('waveSeek')?.style.setProperty('--beat-glow', '0px');
-      drawMainSeek(null, null);
-      drawMiniWave(null, null);
-    };
-
-    const _origApplySettings = applySettings;
-    applySettings = function() {
-      _origApplySettings();
-      ['wave', 'curve', 'line'].forEach(v => document.getElementById(`sk-${v}`)?.classList.toggle('active', settings.seekStyle === v));
-      ['line', 'fill', 'wave', 'none'].forEach(v => document.getElementById(`mp-${v}`)?.classList.toggle('active', (settings.miniProgStyle || 'line') === v));
-      const mpEl = document.getElementById('miniPlayer');
-      if (mpEl) mpEl.dataset.progStyle = settings.miniProgStyle || 'line';
-      drawMainSeek(null, null);
-      drawMiniWave(null, null);
-      if (!audio.paused && settings.liveVisualizer) startVisualizer();
-    };
-
-    const _origToggleMiniMode = toggleMiniMode;
-    toggleMiniMode = async function(force = null) {
-      await _origToggleMiniMode(force);
-      setTimeout(() => {
-        drawMainSeek(null, null);
-        drawMiniWave(null, null);
-        if (!audio.paused && settings.liveVisualizer) startVisualizer();
-      }, 120);
-    };
-
-    waveEl.addEventListener('mousemove', (e) => {
-      hoverWaveRatio = getWaveRatio(e.clientX);
-      if (audio.paused || !settings.liveVisualizer) drawMainSeek(null, null);
-    });
-    waveEl.addEventListener('mouseleave', () => {
-      hoverWaveRatio = -1;
-      if (audio.paused || !settings.liveVisualizer) drawMainSeek(null, null);
-    });
-
-    const miniProgEl = document.getElementById('miniProg');
-    function getMiniRatio(x) {
-      const r = miniProgEl.getBoundingClientRect();
-      return Math.max(0, Math.min(1, (x - r.left) / r.width));
-    }
-    miniProgEl.addEventListener('mousedown', (e) => {
-      e.stopPropagation();
-      isDraggingMiniProg = true;
-      const r = getMiniRatio(e.clientX);
-      updateWaveUI(r);
-      if (audio.duration) { audio.currentTime = r * audio.duration; syncDiscordRpc(true); }
-    });
-    miniProgEl.addEventListener('mousemove', (e) => {
-      const r = getMiniRatio(e.clientX);
-      const tip = document.getElementById('miniProgTip');
-      if (tip) {
-        tip.style.left = `${Math.max(8, Math.min(92, r * 100))}%`;
-        tip.innerText = audio.duration ? formatTime(r * audio.duration) : '0:00';
-      }
-    });
-    window.addEventListener('mousemove', (e) => {
-      if (!isDraggingMiniProg) return;
-      const r = getMiniRatio(e.clientX);
-      updateWaveUI(r);
-      if (audio.duration) audio.currentTime = r * audio.duration;
-    });
-    window.addEventListener('mouseup', () => {
-      if (isDraggingMiniProg) { isDraggingMiniProg = false; syncDiscordRpc(true); }
-    });
-    window.addEventListener('resize', () => { drawMainSeek(null, null); drawMiniWave(null, null); });
-
-    applySettings();
-    initWaveSeek(currentTrack ? `${currentTrack.title}_${currentTrack.artist}` : 'Dusk');
-  
-  if (!settings.miniBorderAnim) settings.miniBorderAnim = 'none';
-
-    drawMainSeek = function(ratioOverride = null, liveVals = null) {
-      const ref = ensureMainCanvas();
-      if (!ref) return;
-      const { wrap, canvas } = ref;
-      const style = settings.seekStyle || 'wave';
-      if (style === 'line') {
-        wrap.classList.remove('canvas-viz');
-        return;
-      }
-
-      wrap.classList.add('canvas-viz');
-      const dpr = window.devicePixelRatio || 1;
-      const w = wrap.clientWidth;
-      const h = wrap.clientHeight;
+      const w = wrap.clientWidth, h = wrap.clientHeight;
       if (w <= 0 || h <= 0) return;
 
       const padX = 6, padY = 8;
       const cw = Math.round((w + padX * 2) * dpr), ch = Math.round((h + padY * 2) * dpr);
-      if (canvas.width !== cw || canvas.height !== ch) {
-        canvas.width = cw;
-        canvas.height = ch;
-      }
+      if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+
       const ctx = canvas.getContext('2d');
       ctx.setTransform(dpr, 0, 0, dpr, padX * dpr, padY * dpr);
       ctx.clearRect(-padX, -padY, w + padX * 2, h + padY * 2);
@@ -5570,7 +5448,7 @@ if (!settings.miniProgStyle) settings.miniProgStyle = 'line';
       const vals = new Array(WAVE_COUNT);
       for (let i = 0; i < WAVE_COUNT; i++) {
         const target = liveVals ? (0.16 + liveVals[i] * 0.84) : staticWaveHeights[i];
-        smoothBins[i] = smoothBins[i] + (target - smoothBins[i]) * (liveVals ? 0.35 : 0.6);
+        smoothBins[i] += (target - smoothBins[i]) * (liveVals ? 0.35 : 0.6);
         vals[i] = smoothBins[i];
       }
 
@@ -5581,166 +5459,117 @@ if (!settings.miniProgStyle) settings.miniProgStyle = 'line';
           ctx.fillStyle = fill;
           for (let i = 0; i < WAVE_COUNT; i++) {
             const bh = Math.max(4, vals[i] * (h - 2));
-            const x = i * (barW + gap);
-            const y = (h - bh) / 2;
             ctx.beginPath();
-            ctx.roundRect(x, y, barW, bh, barW / 2);
+            ctx.roundRect(i * (barW + gap), (h - bh) / 2, barW, bh, barW / 2);
             ctx.fill();
           }
         };
 
         drawBars('rgba(255,255,255,0.16)');
         if (hoverWaveRatio > ratio) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(splitX, -padY, (hoverWaveRatio * w) - splitX, h + padY * 2);
-          ctx.clip();
-          drawBars('rgba(255,255,255,0.34)');
-          ctx.restore();
+          ctx.save(); ctx.beginPath(); ctx.rect(splitX, -padY, (hoverWaveRatio * w) - splitX, h + padY * 2); ctx.clip();
+          drawBars('rgba(255,255,255,0.34)'); ctx.restore();
         }
         if (splitX > 0) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(-padX, -padY, splitX + padX, h + padY * 2);
-          ctx.clip();
-          ctx.shadowColor = accent;
-          ctx.shadowBlur = 5;
-          drawBars(accent);
-
-          const glowW = Math.min(54, splitX);
-          const hl = ctx.createLinearGradient(splitX - glowW, 0, splitX, 0);
-          hl.addColorStop(0, 'rgba(255,255,255,0)');
-          hl.addColorStop(1, 'rgba(255,255,255,0.38)');
-          ctx.shadowBlur = 0;
-          drawBars(hl);
-          ctx.restore();
+          ctx.save(); ctx.beginPath(); ctx.rect(-padX, -padY, splitX + padX, h + padY * 2); ctx.clip();
+          ctx.shadowColor = accent; ctx.shadowBlur = 5; drawBars(accent);
+          const hl = ctx.createLinearGradient(splitX - Math.min(54, splitX), 0, splitX, 0);
+          hl.addColorStop(0, 'rgba(255,255,255,0)'); hl.addColorStop(1, 'rgba(255,255,255,0.38)');
+          ctx.shadowBlur = 0; drawBars(hl); ctx.restore();
         }
       } else if (style === 'curve') {
         const mid = h / 2;
-        const pts = vals.map((v, i) => {
-          const x = (i / (WAVE_COUNT - 1)) * w;
-          const sign = i % 2 === 0 ? -1 : 1;
-          const amp = (v - 0.14) * (h * 0.46);
-          return { x, y: mid + sign * amp };
-        });
-
+        const pts = vals.map((v, i) => ({
+          x: (i / (WAVE_COUNT - 1)) * w,
+          y: mid + (i % 2 === 0 ? -1 : 1) * (v - 0.14) * (h * 0.46)
+        }));
         const traceCurve = () => {
-          ctx.beginPath();
-          ctx.moveTo(pts[0].x, pts[0].y);
+          ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
           for (let i = 0; i < pts.length - 1; i++) {
-            const xc = (pts[i].x + pts[i + 1].x) / 2;
-            const yc = (pts[i].y + pts[i + 1].y) / 2;
-            ctx.quadraticCurveTo(pts[i].x, pts[i].y, xc, yc);
+            ctx.quadraticCurveTo(pts[i].x, pts[i].y, (pts[i].x + pts[i + 1].x) / 2, (pts[i].y + pts[i + 1].y) / 2);
           }
           ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
         };
 
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = 2.2;
-        ctx.strokeStyle = 'rgba(255,255,255,0.2)';
-        traceCurve();
-        ctx.stroke();
-
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 2.2;
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)'; traceCurve(); ctx.stroke();
         if (hoverWaveRatio > ratio) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(splitX, -padY, (hoverWaveRatio * w) - splitX, h + padY * 2);
-          ctx.clip();
-          ctx.strokeStyle = 'rgba(255,255,255,0.42)';
-          traceCurve();
-          ctx.stroke();
-          ctx.restore();
+          ctx.save(); ctx.beginPath(); ctx.rect(splitX, -padY, (hoverWaveRatio * w) - splitX, h + padY * 2); ctx.clip();
+          ctx.strokeStyle = 'rgba(255,255,255,0.42)'; traceCurve(); ctx.stroke(); ctx.restore();
         }
-
         if (splitX > 0) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(-padX, -padY, splitX + padX, h + padY * 2);
-          ctx.clip();
-          ctx.strokeStyle = accent;
-          ctx.lineWidth = 2.5;
-          ctx.shadowColor = accent;
-          ctx.shadowBlur = 7;
-          traceCurve();
-          ctx.stroke();
-          ctx.restore();
+          ctx.save(); ctx.beginPath(); ctx.rect(-padX, -padY, splitX + padX, h + padY * 2); ctx.clip();
+          ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.shadowColor = accent; ctx.shadowBlur = 7;
+          traceCurve(); ctx.stroke(); ctx.restore();
         }
       }
-    };
-
-    startVisualizer = function() {
-      cancelAnimationFrame(vizRaf);
-      if (document.hidden) return;
-      const miniAudioFx = isMiniMode && (settings.miniBorderAnim === 'pulse' || settings.miniBorderAnim === 'edges');
-      if (audio.paused || (!settings.liveVisualizer && !miniAudioFx) || !analyserNode) {
-        document.getElementById('miniPlayer')?.style.setProperty('--mini-bass', '0');
-        drawMainSeek(null, null);
-        drawMiniWave(null, null);
-        return;
-      }
-
-      const tick = () => {
-        const needMiniFx = isMiniMode && (settings.miniBorderAnim === 'pulse' || settings.miniBorderAnim === 'edges');
-        if (audio.paused || (!settings.liveVisualizer && !needMiniFx) || document.hidden) {
-          document.getElementById('waveSeek')?.style.setProperty('--beat-glow', '0px');
-          document.getElementById('miniPlayer')?.style.setProperty('--mini-bass', '0');
-          drawMainSeek(null, null);
-          drawMiniWave(null, null);
-          return;
-        }
-        const live = getBalancedSpectrum(WAVE_COUNT);
-        const bass = live ? (live[0] + live[1] + live[2] + live[3]) / 4 : 0;
-
-        if (isMiniMode) {
-          if (needMiniFx) document.getElementById('miniPlayer')?.style.setProperty('--mini-bass', bass.toFixed(3));
-          if (settings.liveVisualizer) drawMiniWave(null, live);
-        } else if (settings.seekStyle === 'line') {
-          document.getElementById('waveSeek')?.style.setProperty('--beat-glow', `${Math.round(bass * 18)}px`);
-        } else {
-          drawMainSeek(null, live);
-        }
-        vizRaf = requestAnimationFrame(tick);
-      };
-      vizRaf = requestAnimationFrame(tick);
-    };
-
-    const _origApplySettings2 = applySettings;
-    applySettings = function() {
-      _origApplySettings2();
-      const anim = settings.miniBorderAnim || 'none';
-      ['none', 'neon', 'pulse', 'aurora', 'edges'].forEach(v => document.getElementById(`mb-${v}`)?.classList.toggle('active', anim === v));
-      const mpEl = document.getElementById('miniPlayer');
-      if (mpEl) {
-        mpEl.dataset.borderAnim = anim;
-        if (anim !== 'pulse' && anim !== 'edges') mpEl.style.setProperty('--mini-bass', '0');
-      }
-      if ((anim === 'pulse' || anim === 'edges') && !analyserNode) initAudioGraph();
-    };
-
-    applySettings();
-  
-  function getIdleSpectrum(count, now) {
-      const t = now / 900;
-      const out = new Array(count);
-      for (let i = 0; i < count; i++) {
-        const w1 = 0.5 + 0.5 * Math.sin(t * 2.2 - i * 0.28);
-        const w2 = 0.5 + 0.5 * Math.cos(t * 1.3 + i * 0.17);
-        out[i] = 0.15 + (w1 * 0.6 + w2 * 0.4) * 0.42;
-      }
-      return out;
     }
+
+    function drawMiniWave(ratioOverride = null, liveVals = null) {
+      if ((settings.miniProgStyle || 'line') !== 'wave') return;
+      const canvas = document.getElementById('miniWaveCanvas');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (w <= 0 || h <= 0) return;
+
+      const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+      if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#fbbf24';
+      const ratio = ratioOverride !== null ? ratioOverride : (audio.duration ? audio.currentTime / audio.duration : lastSeekRatio);
+      const splitX = Math.max(0, Math.min(w, ratio * w));
+      const count = 42, gap = 2, barW = Math.max(2, (w - gap * (count - 1)) / count);
+
+      const drawBars = (fill) => {
+        ctx.fillStyle = fill;
+        for (let i = 0; i < count; i++) {
+          const srcIdx = Math.min(WAVE_COUNT - 1, Math.floor((i / count) * WAVE_COUNT));
+          const v = liveVals ? (0.2 + liveVals[srcIdx] * 0.8) : staticWaveHeights[srcIdx];
+          const bh = Math.max(2, v * (h - 2));
+          ctx.beginPath(); ctx.roundRect(i * (barW + gap), h - bh, barW, bh, 1.5); ctx.fill();
+        }
+      };
+
+      drawBars('rgba(255,255,255,0.16)');
+      if (splitX > 0) {
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, splitX, h); ctx.clip();
+        drawBars(accent); ctx.restore();
+      }
+    }
+
+    initWaveSeek = function(seedText = 'Dusk') {
+      let seed = 0;
+      for (let i = 0; i < seedText.length; i++) seed = (seed * 31 + seedText.charCodeAt(i)) % 10000;
+      for (let i = 0; i < WAVE_COUNT; i++) {
+        seed = (seed * 16807) % 2147483647;
+        staticWaveHeights[i] = Math.min(1, (22 + (((seed % 100) / 100) * 58 + Math.sin((i / (WAVE_COUNT - 1)) * Math.PI) * 20)) / 100);
+        smoothBins[i] = staticWaveHeights[i];
+      }
+      updateWaveUI(audio.duration ? audio.currentTime / audio.duration : 0);
+    };
+
+    updateWaveUI = function(ratio) {
+      const c = Math.max(0, Math.min(1, ratio || 0));
+      lastSeekRatio = c;
+      document.getElementById('waveNeedle').style.left = `${c * 100}%`;
+      document.getElementById('waveLineFill').style.width = `${c * 100}%`;
+      const mp = document.getElementById('miniProgFill'); if (mp) mp.style.width = `${c * 100}%`;
+      const mb = document.getElementById('miniBgFill'); if (mb) mb.style.width = `${c * 100}%`;
+      if (audio.paused || !settings.liveVisualizer) { drawMainSeek(c, null); drawMiniWave(c, null); }
+    };
 
     startVisualizer = function() {
       cancelAnimationFrame(vizRaf);
       if (document.hidden) return;
       const needMiniFx = isMiniMode && (settings.miniBorderAnim === 'pulse' || settings.miniBorderAnim === 'edges');
-      const needViz = !!settings.liveVisualizer;
-      if (!needViz && !needMiniFx) {
+      if (!settings.liveVisualizer && !needMiniFx) {
         document.getElementById('waveSeek')?.style.setProperty('--beat-glow', '0px');
         document.getElementById('miniPlayer')?.style.setProperty('--mini-bass', '0');
-        drawMainSeek(null, null);
-        drawMiniWave(null, null);
+        drawMainSeek(null, null); drawMiniWave(null, null);
         return;
       }
 
@@ -5750,11 +5579,9 @@ if (!settings.miniProgStyle) settings.miniProgStyle = 'line';
         if (document.hidden || (!vizOn && !miniFx)) {
           document.getElementById('waveSeek')?.style.setProperty('--beat-glow', '0px');
           document.getElementById('miniPlayer')?.style.setProperty('--mini-bass', '0');
-          drawMainSeek(null, null);
-          drawMiniWave(null, null);
+          drawMainSeek(null, null); drawMiniWave(null, null);
           return;
         }
-
         const hasAudio = !audio.paused && !!analyserNode;
         const live = hasAudio ? getBalancedSpectrum(WAVE_COUNT) : getIdleSpectrum(WAVE_COUNT, now);
         const bass = (hasAudio && live)
@@ -5765,44 +5592,27 @@ if (!settings.miniProgStyle) settings.miniProgStyle = 'line';
           if (miniFx) document.getElementById('miniPlayer')?.style.setProperty('--mini-bass', bass.toFixed(3));
           if (vizOn) drawMiniWave(null, live);
         } else if (vizOn) {
-          if (settings.seekStyle === 'line') {
-            document.getElementById('waveSeek')?.style.setProperty('--beat-glow', `${Math.round(bass * 18)}px`);
-          } else {
-            drawMainSeek(null, live);
-          }
+          if (settings.seekStyle === 'line') document.getElementById('waveSeek')?.style.setProperty('--beat-glow', `${Math.round(bass * 18)}px`);
+          else drawMainSeek(null, live);
         }
         vizRaf = requestAnimationFrame(tick);
       };
       vizRaf = requestAnimationFrame(tick);
     };
 
-    const _origApplySettings3 = applySettings;
-    applySettings = function() {
-      _origApplySettings3();
-      startVisualizer();
+    stopVisualizer = function() {
+      cancelAnimationFrame(vizRaf);
+      document.getElementById('waveSeek')?.style.setProperty('--beat-glow', '0px');
+      drawMainSeek(null, null); drawMiniWave(null, null);
     };
 
-    const _origToggleMiniMode2 = toggleMiniMode;
-    toggleMiniMode = async function(force = null) {
-      await _origToggleMiniMode2(force);
-      setTimeout(() => startVisualizer(), 130);
-    };
-
-    audio.addEventListener('pause', () => startVisualizer());
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) startVisualizer();
-    });
-
-    startVisualizer();
-  
-  function initMiniPreviewWave() {
+    function initMiniPreviewWave() {
       const box = document.getElementById('mpvWaveBars');
       if (!box || box.children.length) return;
-      const heights = [35,55,80,45,95,70,40,85,60,90,50,75,100,65,45,80,55,70,85,40,60,90,50,75,45,65,80,50,35,60];
-      heights.forEach((h, i) => {
+      [35,55,80,45,95,70,40,85,60,90,50,75,100,65,45,80,55,70,85,40,60,90,50,75,45,65,80,50,35,60].forEach((h, i, arr) => {
         const bar = document.createElement('i');
         bar.style.height = `${h}%`;
-        if (i < Math.round(heights.length * 0.62)) bar.className = 'on';
+        if (i < Math.round(arr.length * 0.62)) bar.className = 'on';
         box.appendChild(bar);
       });
     }
@@ -5829,10 +5639,31 @@ if (!settings.miniProgStyle) settings.miniProgStyle = 'line';
       showToast('Позиция мини-плеера сброшена');
     }
 
-    const _origApplySettings4 = applySettings;
+    const _origApplySettings = applySettings;
     applySettings = function() {
-      _origApplySettings4();
+      _origApplySettings();
+      const prog = settings.miniProgStyle || 'line';
+      const anim = settings.miniBorderAnim || 'none';
+      ['wave', 'curve', 'line'].forEach(v => document.getElementById(`sk-${v}`)?.classList.toggle('active', settings.seekStyle === v));
+      ['line', 'fill', 'wave', 'none'].forEach(v => document.getElementById(`mp-${v}`)?.classList.toggle('active', prog === v));
+      ['none', 'neon', 'pulse', 'aurora', 'edges'].forEach(v => document.getElementById(`mb-${v}`)?.classList.toggle('active', anim === v));
+
+      const mpEl = document.getElementById('miniPlayer');
+      if (mpEl) {
+        mpEl.dataset.progStyle = prog;
+        mpEl.dataset.borderAnim = anim;
+        if (anim !== 'pulse' && anim !== 'edges') mpEl.style.setProperty('--mini-bass', '0');
+      }
+      if ((anim === 'pulse' || anim === 'edges') && !analyserNode) initAudioGraph();
       syncMiniPreview();
+      drawMainSeek(null, null); drawMiniWave(null, null);
+      startVisualizer();
+    };
+
+    const _origToggleMiniMode = toggleMiniMode;
+    toggleMiniMode = async function(force = null) {
+      await _origToggleMiniMode(force);
+      setTimeout(() => { drawMainSeek(null, null); drawMiniWave(null, null); startVisualizer(); }, 130);
     };
 
     const _origToggleMiniPin = toggleMiniPin;
@@ -5841,7 +5672,31 @@ if (!settings.miniProgStyle) settings.miniProgStyle = 'line';
       document.getElementById('sw-miniPinned')?.classList.toggle('on', !!miniPinned);
     };
 
-    syncMiniPreview();
+    waveEl.addEventListener('mousemove', (e) => { hoverWaveRatio = getWaveRatio(e.clientX); if (audio.paused || !settings.liveVisualizer) drawMainSeek(null, null); });
+    waveEl.addEventListener('mouseleave', () => { hoverWaveRatio = -1; if (audio.paused || !settings.liveVisualizer) drawMainSeek(null, null); });
+
+    const miniProgEl = document.getElementById('miniProg');
+    function getMiniRatio(x) { const r = miniProgEl.getBoundingClientRect(); return Math.max(0, Math.min(1, (x - r.left) / r.width)); }
+    miniProgEl.addEventListener('mousedown', (e) => {
+      e.stopPropagation(); isDraggingMiniProg = true;
+      const r = getMiniRatio(e.clientX); updateWaveUI(r);
+      if (audio.duration) { audio.currentTime = r * audio.duration; syncDiscordRpc(true); }
+    });
+    miniProgEl.addEventListener('mousemove', (e) => {
+      const r = getMiniRatio(e.clientX), tip = document.getElementById('miniProgTip');
+      if (tip) { tip.style.left = `${Math.max(8, Math.min(92, r * 100))}%`; tip.innerText = audio.duration ? formatTime(r * audio.duration) : '0:00'; }
+    });
+    window.addEventListener('mousemove', (e) => { if (!isDraggingMiniProg) return; const r = getMiniRatio(e.clientX); updateWaveUI(r); if (audio.duration) audio.currentTime = r * audio.duration; });
+    window.addEventListener('mouseup', () => { if (isDraggingMiniProg) { isDraggingMiniProg = false; syncDiscordRpc(true); } });
+    window.addEventListener('resize', () => { drawMainSeek(null, null); drawMiniWave(null, null); });
+    audio.addEventListener('pause', () => startVisualizer());
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) cancelAnimationFrame(vizRaf);
+      else startVisualizer();
+    });
+
+    applySettings();
+    initWaveSeek(currentTrack ? `${currentTrack.title}_${currentTrack.artist}` : 'Dusk');
 
     /* === 1. ПРИГЛУШИТЬ (DUCKING) + ХОТКЕИ === */
     DEFAULT_HOTKEYS.duck = 'KeyD';
@@ -5896,23 +5751,13 @@ if (!settings.miniProgStyle) settings.miniProgStyle = 'line';
     });
 
     /* === 2. ВЫБОР УСТРОЙСТВА ВЫВОДА ЗВУКА === */
-    function closeOutputMenu() { document.getElementById('outputMenu')?.classList.remove('open'); }
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('#outputMenu') && !e.target.closest('#outputBtn')) closeOutputMenu();
-    });
-
     async function applyAudioSink(deviceId, silent = false) {
       const id = deviceId || '';
       settings.audioSinkId = id;
       saveStorage();
       let applied = false;
-      try {
-        if (typeof audio.setSinkId === 'function') { await audio.setSinkId(id); applied = true; }
-      } catch {}
-      try {
-        if (audioCtx && typeof audioCtx.setSinkId === 'function') { await audioCtx.setSinkId(id); applied = true; }
-      } catch {}
-      document.getElementById('outputBtn')?.classList.toggle('active', Boolean(id));
+      try { if (typeof audio.setSinkId === 'function') { await audio.setSinkId(id); applied = true; } } catch {}
+      try { if (audioCtx && typeof audioCtx.setSinkId === 'function') { await audioCtx.setSinkId(id); applied = true; } } catch {}
       if (!silent) showToast(applied ? 'Устройство вывода изменено' : 'Переключение вывода не поддерживается');
     }
 
@@ -5924,43 +5769,6 @@ if (!settings.miniProgStyle) settings.miniProgStyle = 'line';
       }
       return ok;
     };
-
-    async function openOutputMenu(e) {
-      e.stopPropagation();
-      closeCtxMenu(); closeMoreMenu(); closeSleepMenu();
-      const menu = document.getElementById('outputMenu');
-      if (menu.classList.contains('open')) { closeOutputMenu(); return; }
-
-      if (!navigator.mediaDevices?.enumerateDevices) {
-        showToast('Выбор устройства недоступен в этом окружении');
-        return;
-      }
-
-      let devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput');
-      menu.innerHTML = '';
-
-      if (!devices.length) {
-        menu.innerHTML = '<div class="empty-msg" style="padding:10px;">Устройства не найдены</div>';
-      } else {
-        const curId = settings.audioSinkId || '';
-        devices.forEach((d, idx) => {
-          const isDef = d.deviceId === 'default' || d.deviceId === '';
-          const label = d.label || (isDef ? 'По умолчанию (система)' : `Устройство вывода ${idx + 1}`);
-          const active = (isDef && !curId) || curId === d.deviceId;
-          const btn = document.createElement('button');
-          btn.className = `ctx-item ${active ? 'active' : ''}`;
-          btn.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</span>${active ? '<span>●</span>' : ''}`;
-          btn.onclick = () => { closeOutputMenu(); applyAudioSink(isDef ? '' : d.deviceId); };
-          menu.appendChild(btn);
-        });
-      }
-
-      const rect = e.currentTarget.getBoundingClientRect();
-      menu.classList.add('open');
-      const mRect = menu.getBoundingClientRect();
-      menu.style.left = `${Math.max(8, Math.min(rect.left - mRect.width + rect.width, window.innerWidth - mRect.width - 10))}px`;
-      menu.style.top = `${Math.max(40, rect.top - mRect.height - 10)}px`;
-    }
 
     if (settings.audioSinkId) applyAudioSink(settings.audioSinkId, true);
 
@@ -6208,6 +6016,99 @@ if (!settings.miniProgStyle) settings.miniProgStyle = 'line';
         showToast(err.message || 'Не удалось изменить автозапуск');
       }
     }
+  
+  /* === ПОЛНОЭКРАННЫЙ ОВЕРЛЕЙ НАСТРОЕК === */
+    (function initSettingsOverlay() {
+      const sv = document.getElementById('settingsView');
+      if (sv && sv.parentElement !== document.body) {
+        document.body.appendChild(sv);
+      }
+    })();
+
+    let lastNonSettingsTab = 'home';
+
+    function closeSettings() {
+      const sv = document.getElementById('settingsView');
+      if (!sv || !sv.classList.contains('open')) return;
+      sv.classList.remove('open');
+      recordingHotkey = null;
+      const sInp = document.getElementById('setSearchInput');
+      if (sInp) sInp.value = '';
+      filterSettings('');
+      document.getElementById('nav-settings')?.classList.remove('active');
+      document.getElementById(`nav-${lastNonSettingsTab}`)?.classList.add('active');
+      activeMainTab = lastNonSettingsTab;
+    }
+
+    const _origSwitchTabSettings = switchTab;
+    switchTab = function(tab) {
+      if (tab === 'settings') {
+        toggleZenMode(false);
+        const sv = document.getElementById('settingsView');
+        if (sv.classList.contains('open')) { closeSettings(); return; }
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        document.getElementById('nav-settings')?.classList.add('active');
+        sv.classList.add('open');
+        const content = document.getElementById('setContentArea');
+        if (content) content.scrollTop = 0;
+        applySettings();
+        renderHotkeysEditor();
+        loadIntegrationsStatus();
+        loadAudioOutputs(false);
+        return;
+      }
+      lastNonSettingsTab = tab;
+      document.getElementById('settingsView')?.classList.remove('open');
+      _origSwitchTabSettings(tab);
+    };
+
+    filterSettings = function(raw) {
+      const q = (raw || '').trim().toLowerCase();
+      const view = document.getElementById('settingsView');
+      const emptyEl = document.getElementById('setSearchEmpty');
+      if (!view) return;
+      view.classList.toggle('searching', !!q);
+
+      const groups = view.querySelectorAll('.set-group, .dusk-hero, .mini-stage');
+      if (!q) {
+        groups.forEach(g => {
+          g.style.display = '';
+          g.querySelectorAll('.set-row, .set-block, .set-int-card').forEach(r => r.style.display = '');
+        });
+        if (emptyEl) emptyEl.style.display = 'none';
+        return;
+      }
+
+      let found = 0;
+      groups.forEach(g => {
+        const items = g.querySelectorAll('.set-row, .set-block, .set-int-card');
+        const headMatch = (g.querySelector('.set-group-title')?.innerText || '').toLowerCase().includes(q);
+        if (!items.length) {
+          const m = g.innerText.toLowerCase().includes(q);
+          g.style.display = m ? '' : 'none';
+          if (m) found++;
+          return;
+        }
+        let anyItem = false;
+        items.forEach(it => {
+          const m = headMatch || it.innerText.toLowerCase().includes(q);
+          it.style.display = m ? '' : 'none';
+          if (m) { anyItem = true; found++; }
+        });
+        g.style.display = anyItem ? '' : 'none';
+      });
+      if (emptyEl) emptyEl.style.display = found ? 'none' : 'block';
+    };
+
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && !recordingHotkey) {
+        const hasOpenModal = document.querySelector('.modal-bg.open');
+        const sv = document.getElementById('settingsView');
+        if (!hasOpenModal && sv && sv.classList.contains('open')) {
+          closeSettings();
+        }
+      }
+    });
   </script>
 </body>
 </html>

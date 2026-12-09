@@ -9,7 +9,7 @@ import zipfile
 import webview
 
 APP_NAME = "Dusk"
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.4.0"
 PAYLOAD_NAME = "Dusk_update.zip"
 
 HTML = """<!doctype html>
