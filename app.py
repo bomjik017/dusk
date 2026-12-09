@@ -21,7 +21,7 @@ try:
 except Exception:
     Presence = None
 
-APP_VERSION = "0.4.1"
+APP_VERSION = "0.4.2"
 
 
 def resource_path(filename: str) -> str:
