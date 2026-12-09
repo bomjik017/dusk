@@ -14,17 +14,13 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response, StreamingResponse, FileResponse
 from pydantic import BaseModel
 from dotenv import load_dotenv
-from ytmusicapi import YTMusic
-import yt_dlp
-import spotipy
-from spotipy.oauth2 import SpotifyClientCredentials
 
 try:
     from pypresence import Presence
 except Exception:
     Presence = None
 
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.2.1"
 
 
 def resource_path(filename: str) -> str:
@@ -46,7 +42,44 @@ if not os.path.exists(ENV_PATH) and os.path.exists(".env"):
 load_dotenv(ENV_PATH)
 
 app = FastAPI()
-ytmusic = YTMusic()
+
+_ytmusic = None
+_ytmusic_lock = threading.Lock()
+_yt_dlp_mod = None
+_sp_id = ""
+_sp_secret = ""
+
+
+def get_ytmusic():
+    global _ytmusic
+    if _ytmusic is None:
+        with _ytmusic_lock:
+            if _ytmusic is None:
+                from ytmusicapi import YTMusic
+                _ytmusic = YTMusic()
+    return _ytmusic
+
+
+def get_ytdlp():
+    global _yt_dlp_mod
+    if _yt_dlp_mod is None:
+        import yt_dlp as _mod
+        _yt_dlp_mod = _mod
+    return _yt_dlp_mod
+
+
+def get_spotify():
+    global sp
+    if sp is None and _sp_id and _sp_secret:
+        try:
+            import spotipy
+            from spotipy.oauth2 import SpotifyClientCredentials
+            sp = spotipy.Spotify(auth_manager=SpotifyClientCredentials(
+                client_id=_sp_id, client_secret=_sp_secret
+            ))
+        except Exception:
+            sp = None
+    return sp
 
 STREAM_CACHE = {}
 CACHE_TTL = 1800
@@ -75,10 +108,10 @@ def close_discord_rpc():
 
 
 def init_integrations():
-    global sp, sc_oauth_token, github_repo, discord_client_id
+    global sp, _sp_id, _sp_secret, sc_oauth_token, github_repo, discord_client_id
     load_dotenv(ENV_PATH, override=True)
-    sp_id = (os.getenv("SPOTIPY_CLIENT_ID") or "").strip()
-    sp_secret = (os.getenv("SPOTIPY_CLIENT_SECRET") or "").strip()
+    _sp_id = (os.getenv("SPOTIPY_CLIENT_ID") or "").strip()
+    _sp_secret = (os.getenv("SPOTIPY_CLIENT_SECRET") or "").strip()
     sc_oauth_token = (os.getenv("SOUNDCLOUD_OAUTH_TOKEN") or "").strip()
     github_repo = (os.getenv("GITHUB_REPO") or "").strip()
     new_discord_id = (os.getenv("DISCORD_CLIENT_ID") or "").strip()
@@ -86,15 +119,7 @@ def init_integrations():
     if new_discord_id != discord_client_id:
         close_discord_rpc()
     discord_client_id = new_discord_id
-
     sp = None
-    if sp_id and sp_secret:
-        try:
-            sp = spotipy.Spotify(auth_manager=SpotifyClientCredentials(
-                client_id=sp_id, client_secret=sp_secret
-            ))
-        except Exception:
-            sp = None
 
 
 def save_env_values(updates: dict):
@@ -228,7 +253,7 @@ def search_soundcloud(q: str, limit: int = 6):
 
     tracks = []
     try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        with get_ytdlp().YoutubeDL(ydl_opts) as ydl:
             res = ydl.extract_info(f"scsearch{limit}:{q}", download=False)
             for e in (res.get("entries") or []):
                 url = e.get("url") or e.get("webpage_url")
@@ -251,11 +276,12 @@ def search_soundcloud(q: str, limit: int = 6):
 
 
 def search_spotify(q: str, limit: int = 6):
-    if not sp:
+    client = get_spotify()
+    if not client:
         return []
     tracks = []
     try:
-        sp_res = sp.search(q=q, type="track", limit=limit)
+        sp_res = client.search(q=q, type="track", limit=limit)
         for t in sp_res["tracks"]["items"]:
             artists = ", ".join([a["name"] for a in t["artists"]])
             cover = t["album"]["images"][0]["url"] if t["album"]["images"] else ""
@@ -283,7 +309,7 @@ def index():
 def get_integrations_status():
     return {
         "version": APP_VERSION,
-        "spotify_connected": sp is not None,
+        "spotify_connected": bool(_sp_id and _sp_secret),
         "spotify_client_id": os.getenv("SPOTIPY_CLIENT_ID") or "",
         "soundcloud_has_token": bool(sc_oauth_token),
         "github_repo": github_repo,
@@ -312,9 +338,10 @@ def update_integrations(payload: IntegrationsUpdate):
         init_integrations()
 
     spotify_ok = False
-    if sp is not None:
+    client = get_spotify()
+    if client is not None:
         try:
-            sp.search(q="test", type="track", limit=1)
+            client.search(q="test", type="track", limit=1)
             spotify_ok = True
         except Exception:
             spotify_ok = False
@@ -428,7 +455,8 @@ def install_update(payload: InstallUpdatePayload):
             args.extend(["/SILENT", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"])
 
         subprocess.Popen(args, shell=False)
-        threading.Timer(1.2, lambda: os._exit(0)).start()
+        close_discord_rpc()
+        threading.Timer(0.4, lambda: os._exit(0)).start()
         return {"started": True}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ошибка скачивания: {e}")
@@ -498,9 +526,10 @@ def audio_proxy(url: str, request: Request):
 
 def import_spotify_playlist(playlist_id: str):
     # 1. Через официальный Spotipy, если подключён
-    if sp is not None:
+    client = get_spotify()
+    if client is not None:
         try:
-            pl = sp.playlist(playlist_id)
+            pl = client.playlist(playlist_id)
             name = pl.get("name") or "Spotify Плейлист"
             tracks = []
             results = pl.get("tracks") or {}
@@ -520,7 +549,7 @@ def import_spotify_playlist(playlist_id: str):
                         "cover": imgs[0]["url"] if imgs else "",
                         "source": "Spotify"
                     })
-                results = sp.next(results) if results.get("next") else None
+                results = client.next(results) if results.get("next") else None
             if tracks:
                 return name, tracks
         except Exception:
@@ -574,7 +603,7 @@ def import_yt_playlist(url: str):
     if m:
         pl_id = m.group(1)
         try:
-            pl = ytmusic.get_playlist(pl_id, limit=200)
+            pl = get_ytmusic().get_playlist(pl_id, limit=200)
             name = pl.get("title") or "YT Music Плейлист"
             tracks = format_yt_tracks(pl.get("tracks") or [], filter_ai=False)
             if tracks:
@@ -590,7 +619,7 @@ def import_yt_playlist(url: str):
         "playlistend": 200,
         "socket_timeout": 12,
     }
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+    with get_ytdlp().YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=False)
         name = info.get("title") or "YouTube Плейлист"
         tracks = []
@@ -626,7 +655,7 @@ def import_soundcloud_playlist(url: str):
     if sc_oauth_token:
         ydl_opts["http_headers"] = {"Cookie": f"oauth_token={sc_oauth_token}"}
 
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+    with get_ytdlp().YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=False)
         name = info.get("title") or "SoundCloud Плейлист"
         entries = info.get("entries") or ([info] if info.get("webpage_url") else [])
@@ -728,7 +757,7 @@ def download_to_cache(payload: CacheDownloadPayload):
     elif payload.video_id:
         target_url = f"https://www.youtube.com/watch?v={payload.video_id}"
     elif payload.query:
-        res = ytmusic.search(payload.query, filter="songs", limit=1) or ytmusic.search(payload.query, filter="videos", limit=1)
+        res = get_ytmusic().search(payload.query, filter="songs", limit=1) or get_ytmusic().search(payload.query, filter="videos", limit=1)
         if res:
             target_url = f"https://www.youtube.com/watch?v={res[0]['videoId']}"
 
@@ -747,7 +776,7 @@ def download_to_cache(payload: CacheDownloadPayload):
         ydl_opts["http_headers"] = {"Cookie": f"oauth_token={sc_oauth_token}"}
 
     try:
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+        with get_ytdlp().YoutubeDL(ydl_opts) as ydl:
             ydl.download([target_url])
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ошибка скачивания: {e}")
@@ -796,14 +825,14 @@ def clear_offline_cache():
 @app.get("/api/home")
 def home_feed():
     try:
-        charts = ytmusic.get_charts(country="ZZ")
+        charts = get_ytmusic().get_charts(country="ZZ")
         raw_items = charts.get("songs", {}).get("items", [])[:25]
         if raw_items:
             return {"tracks": format_yt_tracks(raw_items, filter_ai=True)[:16]}
     except Exception:
         pass
 
-    fallback = ytmusic.search("Top Global Hits", filter="songs", limit=25)
+    fallback = get_ytmusic().search("Top Global Hits", filter="songs", limit=25)
     return {"tracks": format_yt_tracks(fallback, filter_ai=True)[:16]}
 
 
@@ -812,14 +841,14 @@ def recommend(video_id: str = None, artist: str = None):
     tracks = []
     if video_id:
         try:
-            watch = ytmusic.get_watch_playlist(videoId=video_id, limit=20)
+            watch = get_ytmusic().get_watch_playlist(videoId=video_id, limit=20)
             raw = watch.get("tracks", [])[1:]
             tracks = format_yt_tracks(raw, filter_ai=True)
         except Exception:
             pass
 
     if not tracks and artist:
-        res = ytmusic.search(artist, filter="songs", limit=15)
+        res = get_ytmusic().search(artist, filter="songs", limit=15)
         tracks = format_yt_tracks(res, filter_ai=True)
 
     return {"tracks": tracks[:12]}
@@ -828,14 +857,14 @@ def recommend(video_id: str = None, artist: str = None):
 @app.get("/api/radio")
 def track_radio(video_id: str = None, query: str = None):
     if not video_id and query:
-        res = ytmusic.search(query, filter="songs", limit=1)
+        res = get_ytmusic().search(query, filter="songs", limit=1)
         if res:
             video_id = res[0].get("videoId")
     if not video_id:
         return {"tracks": []}
 
     try:
-        watch = ytmusic.get_watch_playlist(videoId=video_id, limit=25)
+        watch = get_ytmusic().get_watch_playlist(videoId=video_id, limit=25)
         raw = watch.get("tracks", [])[1:]
         return {"tracks": format_yt_tracks(raw, filter_ai=True)[:18]}
     except Exception:
@@ -878,10 +907,10 @@ def get_lyrics(video_id: str = None, title: str = None, artist: str = None, dura
 
     if not synced and not plain and video_id:
         try:
-            watch = ytmusic.get_watch_playlist(videoId=video_id)
+            watch = get_ytmusic().get_watch_playlist(videoId=video_id)
             lyrics_id = watch.get("lyrics")
             if lyrics_id:
-                data = ytmusic.get_lyrics(lyrics_id)
+                data = get_ytmusic().get_lyrics(lyrics_id)
                 plain = data.get("lyrics") if data else None
         except Exception:
             pass
@@ -896,7 +925,7 @@ def search(q: str, sources: str = "yt,sc,sp"):
         enabled = {"yt"}
 
     with ThreadPoolExecutor(max_workers=3) as ex:
-        f_yt = ex.submit(lambda: format_yt_tracks(ytmusic.search(q, filter="songs", limit=12), filter_ai=False)) if "yt" in enabled else None
+        f_yt = ex.submit(lambda: format_yt_tracks(get_ytmusic().search(q, filter="songs", limit=12), filter_ai=False)) if "yt" in enabled else None
         f_sc = ex.submit(search_soundcloud, q, 6) if "sc" in enabled else None
         f_sp = ex.submit(search_spotify, q, 6) if "sp" in enabled else None
 
@@ -928,7 +957,7 @@ def extract_direct_stream(target_url: str, is_soundcloud: bool = False):
     if is_soundcloud and sc_oauth_token:
         ydl_opts["http_headers"] = {"Cookie": f"oauth_token={sc_oauth_token}"}
 
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+    with get_ytdlp().YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(target_url, download=False)
         if is_soundcloud:
             formats = info.get("formats") or []
@@ -967,7 +996,7 @@ def get_stream(video_id: str = None, query: str = None, sc_url: str = None, fall
             raise HTTPException(status_code=422, detail="Трек SoundCloud доступен только в HLS или Go+")
 
     if not video_id and query:
-        res = ytmusic.search(query, filter="songs", limit=1) or ytmusic.search(query, filter="videos", limit=1)
+        res = get_ytmusic().search(query, filter="songs", limit=1) or get_ytmusic().search(query, filter="videos", limit=1)
         if not res:
             raise HTTPException(status_code=404, detail="Трек не найден")
         video_id = res[0]["videoId"]

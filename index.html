@@ -951,7 +951,20 @@
     .mini-ctrls { display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
     .mini-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px; background: rgba(255,255,255,0.08); }
     .mini-prog-fill { height: 100%; width: 0%; background: var(--accent); transition: width 0.2s linear; }
+    #miniPinBtn.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+    .mini-vol-hud {
+      position: absolute; top: 8px; right: 10px; padding: 3px 8px; border-radius: 7px;
+      background: rgba(9, 10, 15, 0.88); border: 1px solid var(--border);
+      color: #fff; font-size: 11px; font-weight: 700; pointer-events: none;
+      opacity: 0; transition: opacity 0.18s;
+    }
+    .mini-vol-hud.show { opacity: 1; }
   
+#waveSeek { position: relative; }
+    #waveCanvas { display: none; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #waveSeek.canvas-viz .wave-bar { visibility: hidden; }
+    #waveSeek.canvas-viz #waveCanvas { display: block; }
+
   </style>
 </head>
 <body>
@@ -1554,7 +1567,7 @@
               <div class="set-card">
                 <div class="set-card-head">
                   <div class="set-card-title">Обновления (GitHub)</div>
-                  <span class="status-pill" id="verPill">v0.2.0</span>
+                  <span class="status-pill" id="verPill">v0.2.1</span>
                 </div>
                 <div class="field-grid">
                   <input class="set-input" id="ghRepoInput" placeholder="username/dusk" />
@@ -1935,11 +1948,15 @@
       <button class="ctrl-btn" onclick="nextTrack()" title="Вперёд">
         <svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
       </button>
+      <button class="icon-btn" id="miniPinBtn" onclick="toggleMiniPin()" title="Закрепить поверх всех окон">
+        <svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>
+      </button>
       <button class="icon-btn" onclick="toggleMiniMode(false)" title="Развернуть Dusk">
         <svg viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
       </button>
     </div>
     <div class="mini-prog"><div class="mini-prog-fill" id="miniProgFill"></div></div>
+    <div class="mini-vol-hud" id="miniVolHud"></div>
   </div>
   
   <audio id="audio"></audio>
@@ -2027,6 +2044,9 @@ globalHotkeys: { ...DEFAULT_GLOBAL_HOTKEYS }
     let statsData = JSON.parse(localStorage.getItem('mh_stats') || '{"totalSec":0,"totalPlays":0,"tracks":{},"artists":{}}');
 let lastStatTick = 0;
 let offlineCache = {}, isMiniMode = false, activeMainTab = 'home';
+let miniPinned = JSON.parse(localStorage.getItem('mh_mini_pinned') ?? 'true');
+let miniPos = JSON.parse(localStorage.getItem('mh_mini_pos') || 'null');
+let miniVolTimer = null;
     let lastSeed = JSON.parse(localStorage.getItem('mh_last_seed') || 'null');
 
     let cachedHomeTracks = [], popularTracks = [], recTracks = [], searchResults = [];
@@ -2129,21 +2149,68 @@ let compressorNode = null, analyserNode = null, vizRaf = null, vizData = null;
       }
     }
 
+    function applyEqGains() {
+      if (!eqFilters.length) return;
+      eqFilters.forEach((f, idx) => {
+        f.gain.value = settings.eqEnabled ? (Number(settings.eqBands[idx]) || 0) : 0;
+      });
+    }
+
     function startVisualizer() {
       cancelAnimationFrame(vizRaf);
-      if (!settings.liveVisualizer || !analyserNode || audio.paused || settings.seekStyle === 'line') return;
-      const bars = document.querySelectorAll('#waveSeek .wave-bar');
-      if (!bars.length) return;
+      const wrap = document.getElementById('waveSeek');
+      if (!wrap) return;
+      if (!settings.liveVisualizer || !analyserNode || audio.paused || settings.seekStyle === 'line' || document.hidden) {
+        wrap.classList.remove('canvas-viz');
+        return;
+      }
+
+      let canvas = document.getElementById('waveCanvas');
+      if (!canvas) {
+        canvas = document.createElement('canvas');
+        canvas.id = 'waveCanvas';
+        wrap.appendChild(canvas);
+      }
+      wrap.classList.add('canvas-viz');
+
+      const ctx = canvas.getContext('2d');
+      const barCount = 46;
 
       const tick = () => {
-        if (audio.paused || !settings.liveVisualizer || settings.seekStyle === 'line') return;
-        analyserNode.getByteFrequencyData(vizData);
-        const usable = Math.min(vizData.length, 48);
-        for (let i = 0; i < bars.length; i++) {
-          const bin = Math.floor((i / bars.length) * usable);
-          const val = vizData[bin] / 255;
-          const h = Math.round(18 + val * 82);
-          bars[i].style.height = `${h}%`;
+        if (audio.paused || !settings.liveVisualizer || settings.seekStyle === 'line' || document.hidden) {
+          wrap.classList.remove('canvas-viz');
+          return;
+        }
+        const dpr = window.devicePixelRatio || 1;
+        const w = wrap.clientWidth;
+        const h = wrap.clientHeight;
+        if (w > 0 && h > 0) {
+          const cw = Math.round(w * dpr), ch = Math.round(h * dpr);
+          if (canvas.width !== cw || canvas.height !== ch) {
+            canvas.width = cw;
+            canvas.height = ch;
+          }
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, w, h);
+
+          analyserNode.getByteFrequencyData(vizData);
+          const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#fbbf24';
+          const ratio = audio.duration ? (audio.currentTime / audio.duration) : 0;
+          const gap = 3;
+          const barW = Math.max(2, (w - gap * (barCount - 1)) / barCount);
+          const usable = Math.min(vizData.length, 48);
+
+          for (let i = 0; i < barCount; i++) {
+            const bin = Math.floor((i / barCount) * usable);
+            const val = vizData[bin] / 255;
+            const bh = Math.max(4, (0.18 + val * 0.82) * h);
+            const x = i * (barW + gap);
+            const y = (h - bh) / 2;
+            ctx.fillStyle = (i / barCount) <= ratio ? accent : 'rgba(255,255,255,0.22)';
+            ctx.beginPath();
+            ctx.roundRect(x, y, barW, bh, barW / 2);
+            ctx.fill();
+          }
         }
         vizRaf = requestAnimationFrame(tick);
       };
@@ -2152,6 +2219,7 @@ let compressorNode = null, analyserNode = null, vizRaf = null, vizData = null;
 
     function stopVisualizer() {
       cancelAnimationFrame(vizRaf);
+      document.getElementById('waveSeek')?.classList.remove('canvas-viz');
       if (currentTrack) initWaveSeek(`${currentTrack.title}_${currentTrack.artist}`);
     }
 
@@ -4355,8 +4423,21 @@ async function toggleMiniMode(force = null) {
   const next = force !== null ? force : !isMiniMode;
   isMiniMode = next;
   document.body.classList.toggle('mini-mode', next);
+  document.getElementById('miniPinBtn')?.classList.toggle('active', miniPinned);
   if (next) toggleZenMode(false);
-  try { await window.pywebview?.api?.toggle_mini_mode(next); } catch {}
+  try { await window.pywebview?.api?.toggle_mini_mode(next, miniPinned, miniPos); } catch {}
+}
+
+function toggleMiniPin() {
+  miniPinned = !miniPinned;
+  localStorage.setItem('mh_mini_pinned', JSON.stringify(miniPinned));
+  document.getElementById('miniPinBtn')?.classList.toggle('active', miniPinned);
+  try { window.pywebview?.api?.set_mini_pinned(miniPinned); } catch {}
+}
+
+function saveMiniPos(x, y) {
+  miniPos = [Math.round(x), Math.round(y)];
+  localStorage.setItem('mh_mini_pos', JSON.stringify(miniPos));
 }
 
     async function loadHome() {
@@ -4420,6 +4501,23 @@ document.getElementById('settingsView').addEventListener('click', (e) => {
       if (!tile || e.target.closest('button')) return;
       document.getElementById(tile.dataset.tileSw)?.click();
     });
+
+    document.getElementById('miniPlayer').addEventListener('wheel', (e) => {
+  e.preventDefault();
+  changeVolume(e.deltaY < 0 ? 0.05 : -0.05);
+  const hud = document.getElementById('miniVolHud');
+  if (hud) {
+    hud.textContent = `${Math.round(audio.volume * 100)}%`;
+    hud.classList.add('show');
+    clearTimeout(miniVolTimer);
+    miniVolTimer = setTimeout(() => hud.classList.remove('show'), 900);
+  }
+}, { passive: false });
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) cancelAnimationFrame(vizRaf);
+  else if (!audio.paused && settings.liveVisualizer) startVisualizer();
+});
   </script>
 </body>
 </html>

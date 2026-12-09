@@ -108,6 +108,7 @@ class WindowAPI:
         self._normal_rect = None
         self._normal_style = None
         self._mini_mode = False
+        self._mini_pinned = True
         self._hk_thread_id = None
         self._hk_enabled = True
         self._hk_bindings = {
@@ -128,8 +129,9 @@ class WindowAPI:
             )
         return True
 
-    def toggle_mini_mode(self, enable: bool):
+    def toggle_mini_mode(self, enable: bool, pinned: bool = True, pos=None):
         enable = bool(enable)
+        self._mini_pinned = bool(pinned)
         if enable == self._mini_mode:
             return self._mini_mode
         self._mini_mode = enable
@@ -169,8 +171,13 @@ class WindowAPI:
                 style = user32.GetWindowLongW(hwnd, GWL_STYLE)
                 self._normal_style = style
                 user32.SetWindowLongW(hwnd, GWL_STYLE, style & ~(WS_CAPTION | WS_THICKFRAME))
-                w, h = int(380 * scale), int(84 * scale)
-                user32.SetWindowPos(hwnd, ctypes.c_void_p(-1), rect.left, rect.top, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW)
+                w, h = int(390 * scale), int(84 * scale)
+                if isinstance(pos, (list, tuple)) and len(pos) == 2:
+                    mx, my = int(pos[0]), int(pos[1])
+                else:
+                    mx, my = rect.left, rect.top
+                z_order = ctypes.c_void_p(-1 if self._mini_pinned else -2)
+                user32.SetWindowPos(hwnd, z_order, mx, my, w, h, SWP_FRAMECHANGED | SWP_SHOWWINDOW)
                 try:
                     corner = ctypes.c_int(2)
                     ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(corner), ctypes.sizeof(corner))
@@ -186,11 +193,27 @@ class WindowAPI:
                     ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(dark), ctypes.sizeof(dark))
                 except Exception:
                     pass
-                except Exception:
-                    pass
 
         threading.Thread(target=_apply, daemon=True).start()
         return self._mini_mode
+
+    def set_mini_pinned(self, pinned: bool):
+        self._mini_pinned = bool(pinned)
+
+        def _pin():
+            user32 = ctypes.windll.user32
+            user32.FindWindowW.restype = ctypes.wintypes.HWND
+            user32.SetWindowPos.argtypes = [
+                ctypes.wintypes.HWND, ctypes.c_void_p,
+                ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint
+            ]
+            hwnd = user32.FindWindowW(None, "Dusk")
+            if hwnd and self._mini_mode:
+                z_order = ctypes.c_void_p(-1 if self._mini_pinned else -2)
+                user32.SetWindowPos(hwnd, z_order, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
+
+        threading.Thread(target=_pin, daemon=True).start()
+        return self._mini_pinned
 
     def start_drag(self):
         def _drag():
@@ -209,6 +232,12 @@ class WindowAPI:
                 user32.GetCursorPos(ctypes.byref(pt))
                 user32.SetWindowPos(hwnd, None, pt.x - ox, pt.y - oy, 0, 0, SWP_FLAGS)
                 time.sleep(0.008)
+            if self._mini_mode and self.window:
+                user32.GetWindowRect(hwnd, ctypes.byref(rect))
+                try:
+                    self.window.evaluate_js(f"saveMiniPos({rect.left}, {rect.top})")
+                except Exception:
+                    pass
 
         threading.Thread(target=_drag, daemon=True).start()
         return True
