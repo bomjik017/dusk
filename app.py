@@ -160,11 +160,6 @@ class IntegrationsUpdate(BaseModel):
     github_repo: str | None = None
     discord_client_id: str | None = None
 
-
-class InstallUpdatePayload(BaseModel):
-    download_url: str
-    filename: str = "Dusk_Setup.exe"
-
 class CacheDownloadPayload(BaseModel):
     cache_key: str
     video_id: str | None = None
@@ -406,39 +401,6 @@ def discord_update(payload: DiscordUpdatePayload):
     threading.Thread(target=_update_discord_worker, args=(payload,), daemon=True).start()
     return {"ok": True}
 
-
-@app.get("/api/update/check")
-def check_update():
-    if not github_repo or "/" not in github_repo:
-        return {"configured": False, "current_version": APP_VERSION, "has_update": False}
-
-    url = f"https://api.github.com/repos/{github_repo}/releases/latest"
-    try:
-        req = urllib.request.Request(url, headers={"User-Agent": f"Dusk/{APP_VERSION}"})
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-
-        latest = (data.get("tag_name") or "").lstrip("vV")
-        assets = data.get("assets") or []
-        exe_asset = next((a for a in assets if a.get("name", "").lower().endswith(".exe") and "setup" in a.get("name", "").lower()), None)
-        if not exe_asset:
-            exe_asset = next((a for a in assets if a.get("name", "").lower().endswith(".exe")), None)
-
-        return {
-            "configured": True,
-            "current_version": APP_VERSION,
-            "latest_version": latest or APP_VERSION,
-            "has_update": parse_version(latest) > parse_version(APP_VERSION),
-            "download_url": exe_asset.get("browser_download_url") if exe_asset else None,
-            "filename": exe_asset.get("name") if exe_asset else "Dusk_Setup.exe",
-            "notes": (data.get("body") or "")[:400],
-            "release_url": data.get("html_url")
-        }
-    except Exception as e:
-        return {"configured": True, "current_version": APP_VERSION, "has_update": False, "error": str(e)}
-
-
-@app.post("/api/update/install")
 def _pick_update_asset(assets: list):
     zip_asset = next(
         (a for a in assets if a.get("name", "").lower().endswith(".zip") and "update" in a.get("name", "").lower()),
