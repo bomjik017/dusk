@@ -1,0 +1,93 @@
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import app as dusk_app
+import desktop as dusk_desktop
+from version import APP_VERSION
+
+
+class TestVersionAndHelpers(unittest.TestCase):
+    def test_version_sync(self):
+        self.assertEqual(dusk_app.APP_VERSION, APP_VERSION)
+        self.assertRegex(APP_VERSION, r"^\d+\.\d+\.\d+$")
+
+    def test_parse_version(self):
+        self.assertEqual(dusk_app.parse_version("v0.6.0"), (0, 6, 0))
+        self.assertGreater(dusk_app.parse_version("0.6.0"), dusk_app.parse_version("0.5.1"))
+        self.assertEqual(dusk_app.parse_version(""), (0,))
+
+    def test_format_duration_sec(self):
+        self.assertEqual(dusk_app.format_duration_sec(0), "")
+        self.assertEqual(dusk_app.format_duration_sec(None), "")
+        self.assertEqual(dusk_app.format_duration_sec(65), "1:05")
+        self.assertEqual(dusk_app.format_duration_sec(200), "3:20")
+
+    def test_is_ai_generated(self):
+        self.assertTrue(dusk_app.is_ai_generated("Song (AI Cover)", "Artist"))
+        self.assertTrue(dusk_app.is_ai_generated("Track", "Suno AI"))
+        self.assertTrue(dusk_app.is_ai_generated("Normal", "Artist", video_type="MUSIC_VIDEO_TYPE_UGC"))
+        self.assertFalse(dusk_app.is_ai_generated("Bohemian Rhapsody", "Queen"))
+
+    def test_format_yt_tracks(self):
+        items = [
+            {
+                "videoId": "abc123",
+                "title": "Real Track",
+                "artists": [{"name": "Artist 1"}, {"name": "Artist 2"}],
+                "duration": "3:15",
+                "thumbnails": [{"url": "https://img/1.jpg"}],
+            },
+            {
+                "videoId": "ai999",
+                "title": "AI Cover Track",
+                "artists": [{"name": "Bot"}],
+                "duration": "2:00",
+            },
+            {"title": "Missing ID"},
+        ]
+        filtered = dusk_app.format_yt_tracks(items, filter_ai=True)
+        self.assertEqual(len(filtered), 1)
+        self.assertEqual(filtered[0]["id"], "abc123")
+        self.assertEqual(filtered[0]["artist"], "Artist 1, Artist 2")
+
+        all_tracks = dusk_app.format_yt_tracks(items, filter_ai=False)
+        self.assertEqual(len(all_tracks), 2)
+
+    def test_stream_cache_ttl_and_limit(self):
+        dusk_app._stream_cache_clear()
+        dusk_app._stream_cache_set("k1", "https://example.com/1", 1000.0)
+        self.assertEqual(dusk_app._stream_cache_get("k1", 1100.0), "https://example.com/1")
+        self.assertIsNone(dusk_app._stream_cache_get("k1", 1000.0 + dusk_app.CACHE_TTL + 1))
+
+    def test_parse_hotkey_combo(self):
+        parsed = dusk_desktop.parse_hotkey_combo("Ctrl+Alt+Space")
+        self.assertIsNotNone(parsed)
+        mods, vk = parsed
+        self.assertEqual(vk, 0x20)
+        self.assertTrue(mods & dusk_desktop.MOD_CONTROL)
+        self.assertTrue(mods & dusk_desktop.MOD_ALT)
+        self.assertIsNone(dusk_desktop.parse_hotkey_combo("Space"))
+        self.assertIsNone(dusk_desktop.parse_hotkey_combo(""))
+
+    def test_prune_offline_cache(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            f1 = os.path.join(tmpdir, "old.m4a")
+            f2 = os.path.join(tmpdir, "new.m4a")
+            with open(f1, "wb") as f:
+                f.write(b"x" * (1024 * 1024))
+            with open(f2, "wb") as f:
+                f.write(b"y" * (1024 * 1024))
+            os.utime(f1, (1000, 1000))
+            os.utime(f2, (2000, 2000))
+
+            with patch.object(dusk_app, "CACHE_DIR", tmpdir):
+                res = dusk_app.prune_offline_cache(dusk_app.CachePrunePayload(max_mb=1))
+                self.assertEqual(res["removed"], 1)
+                self.assertFalse(os.path.exists(f1))
+                self.assertTrue(os.path.exists(f2))
+
+
+if __name__ == "__main__":
+    unittest.main()

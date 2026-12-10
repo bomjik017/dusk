@@ -69,6 +69,34 @@ def save_app_lang(lang: str):
 _INSTANCE_MUTEX = None
 
 
+def find_own_hwnd(title: str = "Dusk"):
+    """Находит HWND окна, принадлежащего именно текущему процессу Dusk."""
+    user32 = ctypes.windll.user32
+    my_pid = os.getpid()
+    found = [0]
+
+    WNDENUMPROC = ctypes.WINFUNCTYPE(ctypes.wintypes.BOOL, ctypes.wintypes.HWND, ctypes.wintypes.LPARAM)
+
+    def _cb(hwnd, _lparam):
+        pid = ctypes.wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value == my_pid:
+            length = user32.GetWindowTextLengthW(hwnd)
+            if length > 0:
+                buf = ctypes.create_unicode_buffer(length + 1)
+                user32.GetWindowTextW(hwnd, buf, length + 1)
+                if buf.value == title:
+                    found[0] = hwnd
+                    return False
+        return True
+
+    try:
+        user32.EnumWindows(WNDENUMPROC(_cb), 0)
+    except Exception:
+        pass
+    return found[0] or user32.FindWindowW(None, title)
+
+
 def acquire_single_instance():
     if "--restarting" in sys.argv:
         deadline = time.time() + 5.0
@@ -580,7 +608,7 @@ class WindowAPI:
                 ctypes.wintypes.HWND, ctypes.c_void_p,
                 ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint
             ]
-            hwnd = user32.FindWindowW(None, "Dusk")
+            hwnd = find_own_hwnd("Dusk")
             if not hwnd:
                 return
 
@@ -644,7 +672,7 @@ class WindowAPI:
                 ctypes.wintypes.HWND, ctypes.c_void_p,
                 ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint
             ]
-            hwnd = user32.FindWindowW(None, "Dusk")
+            hwnd = find_own_hwnd("Dusk")
             if hwnd and self._mini_mode:
                 z_order = ctypes.c_void_p(-1 if self._mini_pinned else -2)
                 user32.SetWindowPos(hwnd, z_order, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010)
@@ -656,7 +684,7 @@ class WindowAPI:
         def _drag():
             user32 = ctypes.windll.user32
             user32.FindWindowW.restype = ctypes.wintypes.HWND
-            hwnd = user32.FindWindowW(None, "Dusk")
+            hwnd = find_own_hwnd("Dusk")
             if not hwnd:
                 return
             pt = ctypes.wintypes.POINT()
@@ -699,7 +727,7 @@ class WindowAPI:
             return
         try:
             u32 = ctypes.windll.user32
-            hwnd = u32.FindWindowW(None, "Dusk")
+            hwnd = find_own_hwnd("Dusk")
             if not hwnd or not u32.IsWindowVisible(hwnd) or u32.IsIconic(hwnd):
                 return
             is_max = bool(u32.IsZoomed(hwnd))
@@ -734,7 +762,7 @@ class WindowAPI:
             except Exception:
                 pass
             try:
-                hwnd = ctypes.windll.user32.FindWindowW(None, "Dusk")
+                hwnd = find_own_hwnd("Dusk")
                 if hwnd:
                     ctypes.windll.user32.ShowWindow(hwnd, 9)
                     ctypes.windll.user32.SetForegroundWindow(hwnd)
@@ -905,7 +933,7 @@ if __name__ == "__main__":
 
     def apply_dark_titlebar():
         time.sleep(0.3)
-        hwnd = ctypes.windll.user32.FindWindowW(None, "Dusk")
+        hwnd = find_own_hwnd("Dusk")
         if hwnd:
             val = ctypes.c_int(1)
             ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(val), ctypes.sizeof(val))

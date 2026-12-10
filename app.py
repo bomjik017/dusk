@@ -13,15 +13,15 @@ import winreg
 from concurrent.futures import ThreadPoolExecutor
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response, StreamingResponse, FileResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from dotenv import load_dotenv
+from version import APP_VERSION
 
 try:
     from pypresence import Presence
 except Exception:
     Presence = None
-
-APP_VERSION = "0.5.1"
 
 
 def resource_path(filename: str) -> str:
@@ -43,6 +43,12 @@ if not os.path.exists(ENV_PATH) and os.path.exists(".env"):
 load_dotenv(ENV_PATH)
 
 app = FastAPI()
+_static_dir = resource_path("static")
+if os.path.isdir(_static_dir):
+    app.mount("/static", StaticFiles(directory=_static_dir), name="static")
+
+LIBRARY_PATH = os.path.join(APP_DATA_DIR, "library.json")
+_storage_lock = threading.Lock()
 
 _ytmusic = None
 _ytmusic_lock = threading.Lock()
@@ -83,7 +89,41 @@ def get_spotify():
     return sp
 
 STREAM_CACHE = {}
+_stream_cache_lock = threading.Lock()
 CACHE_TTL = 1800
+STREAM_CACHE_MAX = 500
+
+
+def _stream_cache_get(key: str, now: float):
+    if not key:
+        return None
+    with _stream_cache_lock:
+        entry = STREAM_CACHE.get(key)
+        if entry and (now - entry[1] < CACHE_TTL):
+            return entry[0]
+        if entry:
+            STREAM_CACHE.pop(key, None)
+    return None
+
+
+def _stream_cache_set(key: str, url: str, now: float):
+    if not key or not url:
+        return
+    with _stream_cache_lock:
+        if len(STREAM_CACHE) >= STREAM_CACHE_MAX:
+            expired = [k for k, v in STREAM_CACHE.items() if now - v[1] >= CACHE_TTL]
+            for k in expired:
+                STREAM_CACHE.pop(k, None)
+            if len(STREAM_CACHE) >= STREAM_CACHE_MAX:
+                oldest_key = min(STREAM_CACHE, key=lambda k: STREAM_CACHE[k][1])
+                STREAM_CACHE.pop(oldest_key, None)
+        STREAM_CACHE[key] = (url, now)
+
+
+def _stream_cache_clear():
+    with _stream_cache_lock:
+        STREAM_CACHE.clear()
+
 
 sp = None
 sc_oauth_token = ""
@@ -93,6 +133,10 @@ discord_client_id = ""
 _rpc_lock = threading.Lock()
 _rpc_client = None
 _rpc_connected_id = ""
+_rpc_event = threading.Event()
+_rpc_pending_lock = threading.Lock()
+_rpc_pending_payload = None
+_rpc_worker_started = False
 
 
 def close_discord_rpc():
@@ -114,7 +158,7 @@ def init_integrations():
     _sp_id = (os.getenv("SPOTIPY_CLIENT_ID") or "").strip()
     _sp_secret = (os.getenv("SPOTIPY_CLIENT_SECRET") or "").strip()
     sc_oauth_token = (os.getenv("SOUNDCLOUD_OAUTH_TOKEN") or "").strip()
-    github_repo = (os.getenv("GITHUB_REPO") or "bomjik017/dusk").strip()
+    github_repo = (os.getenv("GITHUB_REPO") or "nightveil017/dusk").strip()
     new_discord_id = (os.getenv("DISCORD_CLIENT_ID") or "").strip()
 
     if new_discord_id != discord_client_id:
@@ -330,7 +374,7 @@ def update_integrations(payload: IntegrationsUpdate):
 
     if updates:
         save_env_values(updates)
-        STREAM_CACHE.clear()
+        _stream_cache_clear()
         init_integrations()
 
     spotify_ok = False
@@ -396,9 +440,32 @@ def _update_discord_worker(payload: DiscordUpdatePayload):
             _rpc_connected_id = ""
 
 
+def _discord_worker_loop():
+    global _rpc_pending_payload
+    while True:
+        _rpc_event.wait()
+        _rpc_event.clear()
+        with _rpc_pending_lock:
+            payload = _rpc_pending_payload
+            _rpc_pending_payload = None
+        if payload is not None:
+            _update_discord_worker(payload)
+
+
+def _ensure_discord_worker():
+    global _rpc_worker_started
+    if not _rpc_worker_started:
+        _rpc_worker_started = True
+        threading.Thread(target=_discord_worker_loop, daemon=True).start()
+
+
 @app.post("/api/discord/update")
 def discord_update(payload: DiscordUpdatePayload):
-    threading.Thread(target=_update_discord_worker, args=(payload,), daemon=True).start()
+    global _rpc_pending_payload
+    _ensure_discord_worker()
+    with _rpc_pending_lock:
+        _rpc_pending_payload = payload
+    _rpc_event.set()
     return {"ok": True}
 
 def _pick_update_asset(assets: list):
@@ -831,17 +898,47 @@ def import_playlist_url(payload: ImportUrlPayload):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ошибка импорта: {e}")
 
+ALLOWED_AUDIO_EXTS = {".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".opus", ".webm", ".wma"}
+MAX_LOCAL_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB
+
+
 @app.post("/api/local/upload")
 async def upload_local_audio(request: Request, filename: str):
     safe = re.sub(r'[\\/:*?"<>|]+', "_", os.path.basename(filename)).strip()
     if not safe:
         raise HTTPException(status_code=400, detail="Некорректное имя файла")
+    ext = os.path.splitext(safe)[1].lower()
+    if ext not in ALLOWED_AUDIO_EXTS:
+        raise HTTPException(status_code=400, detail="Неподдерживаемый формат аудиофайла")
     target = os.path.join(LOCAL_DIR, safe)
-    data = await request.body()
-    if not data:
-        raise HTTPException(status_code=400, detail="Пустой файл")
-    with open(target, "wb") as f:
-        f.write(data)
+    tmp_target = target + ".part"
+    total = 0
+    try:
+        with open(tmp_target, "wb") as f:
+            async for chunk in request.stream():
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > MAX_LOCAL_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="Файл слишком большой (лимит 100 МБ)")
+                f.write(chunk)
+        if total == 0:
+            raise HTTPException(status_code=400, detail="Пустой файл")
+        os.replace(tmp_target, target)
+    except HTTPException:
+        if os.path.exists(tmp_target):
+            try:
+                os.remove(tmp_target)
+            except Exception:
+                pass
+        raise
+    except Exception as e:
+        if os.path.exists(tmp_target):
+            try:
+                os.remove(tmp_target)
+            except Exception:
+                pass
+        raise HTTPException(status_code=500, detail=f"Ошибка сохранения файла: {e}")
     return {"filename": safe}
 
 
@@ -946,6 +1043,79 @@ def clear_offline_cache():
         except Exception:
             pass
     return {"removed": removed}
+
+class CachePrunePayload(BaseModel):
+    max_mb: int = 500
+
+
+@app.post("/api/cache/prune")
+def prune_offline_cache(payload: CachePrunePayload):
+    max_bytes = max(0, int(payload.max_mb)) * 1024 * 1024
+    if max_bytes <= 0:
+        return {"removed": 0, "size_bytes": get_cache_stats()["size_bytes"]}
+    entries = []
+    total_bytes = 0
+    for name in os.listdir(CACHE_DIR):
+        path = os.path.join(CACHE_DIR, name)
+        if os.path.isfile(path) and not name.endswith(".part"):
+            try:
+                st = os.stat(path)
+                entries.append((st.st_mtime, st.st_size, path))
+                total_bytes += st.st_size
+            except Exception:
+                pass
+    entries.sort(key=lambda x: x[0])
+    removed = 0
+    for _mtime, size, path in entries:
+        if total_bytes <= max_bytes:
+            break
+        try:
+            os.remove(path)
+            total_bytes -= size
+            removed += 1
+        except Exception:
+            pass
+    return {"removed": removed, "size_bytes": total_bytes}
+
+
+@app.get("/api/storage")
+def get_library_storage():
+    with _storage_lock:
+        if not os.path.exists(LIBRARY_PATH):
+            return {"data": {}}
+        try:
+            with open(LIBRARY_PATH, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            return {"data": data if isinstance(data, dict) else {}}
+        except Exception:
+            return {"data": {}}
+
+
+@app.post("/api/storage")
+async def save_library_storage(request: Request):
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Некорректный JSON")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Ожидается JSON-объект")
+    with _storage_lock:
+        existing = {}
+        if os.path.exists(LIBRARY_PATH):
+            try:
+                with open(LIBRARY_PATH, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    existing = loaded
+            except Exception:
+                existing = {}
+        existing.update(payload)
+        tmp_path = LIBRARY_PATH + ".tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(existing, f, ensure_ascii=False)
+        os.replace(tmp_path, LIBRARY_PATH)
+    return {"ok": True}
+
 
 @app.get("/api/cache/stats")
 def get_cache_stats():
@@ -1124,9 +1294,9 @@ def get_stream(video_id: str = None, query: str = None, sc_url: str = None, fall
     now = time.time()
 
     if sc_url:
-        cached = STREAM_CACHE.get(sc_url)
-        if cached and (now - cached[1] < CACHE_TTL):
-            return {"stream_url": cached[0], "resolved_id": video_id, "cached": True}
+        cached_url = _stream_cache_get(sc_url, now)
+        if cached_url:
+            return {"stream_url": cached_url, "resolved_id": video_id, "cached": True}
 
         stream_url = None
         try:
@@ -1135,7 +1305,7 @@ def get_stream(video_id: str = None, query: str = None, sc_url: str = None, fall
             stream_url = None
 
         if stream_url and ".m3u8" not in stream_url:
-            STREAM_CACHE[sc_url] = (stream_url, now)
+            _stream_cache_set(sc_url, stream_url, now)
             return {"stream_url": stream_url, "resolved_id": None, "cached": False}
 
         if fallback_query:
@@ -1149,13 +1319,13 @@ def get_stream(video_id: str = None, query: str = None, sc_url: str = None, fall
             raise HTTPException(status_code=404, detail="Трек не найден")
         video_id = res[0]["videoId"]
 
-    cached = STREAM_CACHE.get(video_id)
-    if cached and (now - cached[1] < CACHE_TTL):
-        return {"stream_url": cached[0], "resolved_id": video_id, "cached": True}
+    cached_url = _stream_cache_get(video_id, now)
+    if cached_url:
+        return {"stream_url": cached_url, "resolved_id": video_id, "cached": True}
 
     target_url = f"https://www.youtube.com/watch?v={video_id}"
     stream_url = extract_direct_stream(target_url, is_soundcloud=False)
-    STREAM_CACHE[video_id] = (stream_url, now)
+    _stream_cache_set(video_id, stream_url, now)
     return {"stream_url": stream_url, "resolved_id": video_id, "cached": False}
 
 @app.get("/api/artist")

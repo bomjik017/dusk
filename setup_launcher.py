@@ -8,8 +8,9 @@ import winreg
 import zipfile
 import webview
 
+from version import APP_VERSION
+
 APP_NAME = "Dusk"
-APP_VERSION = "0.5.1"
 PAYLOAD_NAME = "Dusk_update.zip"
 
 HTML = """<!doctype html>

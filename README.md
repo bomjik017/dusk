@@ -4,10 +4,10 @@ Desktop music player for Windows.
 
 **English** | [Русский](README.ru.md)
 
-[![Release](https://img.shields.io/github/v/release/bomjik017/dusk?style=flat-square&color=fbbf24)](https://github.com/bomjik017/dusk/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/bomjik017/dusk/total?style=flat-square&color=10b981)](https://github.com/bomjik017/dusk/releases)
+[![Release](https://img.shields.io/github/v/release/nightveil017/dusk?style=flat-square&color=fbbf24)](https://github.com/nightveil017/dusk/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/nightveil017/dusk/total?style=flat-square&color=10b981)](https://github.com/nightveil017/dusk/releases)
 
-[Download latest installer (Dusk_Setup.exe)](https://github.com/bomjik017/dusk/releases/latest)
+[Download latest installer (Dusk_Setup.exe)](https://github.com/nightveil017/dusk/releases/latest)
 
 ## Screenshots
 
@@ -28,12 +28,13 @@ Desktop music player for Windows.
 
 ## Installation
 
-Download `Dusk_Setup.exe` from [Releases](https://github.com/bomjik017/dusk/releases/latest) and run it. Subsequent updates install directly from the app.
+Download `Dusk_Setup.exe` from [Releases](https://github.com/nightveil017/dusk/releases/latest) and run it. Subsequent updates install directly from the app.
 
 ## Running from source
 
 ```bash
-git clone [https://github.com/bomjik017/dusk.git](https://github.com/bomjik017/dusk.git)
+git clone https://github.com/nightveil017/dusk.git
 cd dusk
 pip install -r requirements.txt
 python desktop.py
+```

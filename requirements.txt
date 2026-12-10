@@ -1,0 +1,11 @@
+fastapi>=0.115.0
+uvicorn>=0.30.0
+pydantic>=2.0.0
+python-dotenv>=1.0.0
+pywebview>=5.0.0
+yt-dlp>=2025.1.0
+ytmusicapi>=1.10.0
+spotipy>=2.24.0
+pystray>=0.19.5
+pillow>=10.0.0
+pypresence>=4.3.0

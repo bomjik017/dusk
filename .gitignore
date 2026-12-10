@@ -4,3 +4,7 @@ build/
 dist/
 release/
 *.spec
+!Dusk.spec
+*.mp4
+make_tiktok.py
+.pytest_cache/
