@@ -21,7 +21,7 @@ try:
 except Exception:
     Presence = None
 
-APP_VERSION = "0.4.2"
+APP_VERSION = "0.5.1"
 
 
 def resource_path(filename: str) -> str:
@@ -946,6 +946,29 @@ def clear_offline_cache():
         except Exception:
             pass
     return {"removed": removed}
+
+@app.get("/api/cache/stats")
+def get_cache_stats():
+    total_bytes = 0
+    count = 0
+    for name in os.listdir(CACHE_DIR):
+        path = os.path.join(CACHE_DIR, name)
+        if os.path.isfile(path) and not name.endswith(".part"):
+            count += 1
+            try:
+                total_bytes += os.path.getsize(path)
+            except Exception:
+                pass
+    return {"count": count, "size_bytes": total_bytes, "dir": APP_DATA_DIR}
+
+
+@app.post("/api/system/open_data_dir")
+def open_data_dir():
+    try:
+        os.startfile(APP_DATA_DIR)
+        return {"ok": True}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Не удалось открыть папку: {e}")
 
 @app.get("/api/home")
 def home_feed():

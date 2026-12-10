@@ -11,6 +11,8 @@ import time
 import urllib.request
 import uvicorn
 import webview
+import subprocess
+import socket
 
 from app import app, APP_DATA_DIR, resource_path, close_discord_rpc
 
@@ -31,10 +33,51 @@ except Exception:
 HOST = "127.0.0.1"
 PORT = 18765
 WINDOW_STATE_PATH = os.path.join(APP_DATA_DIR, "window_state.json")
+LANG_PATH = os.path.join(APP_DATA_DIR, "lang.json")
+
+TRAY_I18N = {
+    "ru": {
+        "idle": "Ничего не играет",
+        "open": "Открыть",
+        "mini": "Мини-плеер",
+        "quit": "Выход",
+    },
+    "en": {
+        "idle": "Nothing playing",
+        "open": "Open",
+        "mini": "Mini-player",
+        "quit": "Exit",
+    },
+}
+
+
+def load_app_lang() -> str:
+    try:
+        with open(LANG_PATH, "r", encoding="utf-8") as f:
+            lang = json.load(f).get("lang", "ru")
+            return "en" if lang == "en" else "ru"
+    except Exception:
+        return "ru"
+
+
+def save_app_lang(lang: str):
+    try:
+        with open(LANG_PATH, "w", encoding="utf-8") as f:
+            json.dump({"lang": "en" if lang == "en" else "ru"}, f)
+    except Exception:
+        pass
 _INSTANCE_MUTEX = None
 
 
 def acquire_single_instance():
+    if "--restarting" in sys.argv:
+        deadline = time.time() + 5.0
+        while time.time() < deadline:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                if s.connect_ex((HOST, PORT)) != 0:
+                    break
+            time.sleep(0.1)
+        time.sleep(0.2)
     global _INSTANCE_MUTEX
     kernel32 = ctypes.windll.kernel32
     _INSTANCE_MUTEX = kernel32.CreateMutexW(None, False, "Local\\DuskMusicPlayer_SingleInstance")
@@ -146,9 +189,11 @@ class TrayWidget:
     def __init__(self, api):
         self.api = api
         self._q = queue.Queue()
+        self._lang = load_app_lang()
+        self._t = TRAY_I18N.get(self._lang, TRAY_I18N["ru"])
         self._state = {
             "title": "Dusk",
-            "artist": "Ничего не играет",
+            "artist": self._t["idle"],
             "cover": "",
             "playing": False,
             "volume": 0.8,
@@ -253,7 +298,7 @@ class TrayWidget:
         title_lbl.pack(fill="x", pady=(4, 0))
 
         artist_lbl = tk.Label(
-            meta, text="Ничего не играет", bg="#0b0d13", fg="#94a3b8",
+            meta, text=self._t["idle"], bg="#0b0d13", fg="#94a3b8",
             font=("Segoe UI", 9), anchor="w"
         )
         artist_lbl.pack(fill="x")
@@ -312,9 +357,9 @@ class TrayWidget:
             b.bind("<Leave>", lambda _e: b.config(bg="#151822"))
             return b
 
-        make_action("Открыть", lambda: self.api.tray_action("open"))
-        make_action("Мини-плеер", lambda: self.api.tray_action("mini"))
-        make_action("Выход", lambda: self.api.tray_action("quit"), hover="#7f1d1d", danger=True)
+        make_action(self._t["open"], lambda: self.api.tray_action("open"))
+        make_action(self._t["mini"], lambda: self.api.tray_action("mini"))
+        make_action(self._t["quit"], lambda: self.api.tray_action("quit"), hover="#7f1d1d", danger=True)
 
         def on_focus_out(_event):
             if time.time() - self._shown_at > 0.25:
@@ -326,7 +371,8 @@ class TrayWidget:
             self._state.update(s)
             self._accent = _norm_hex(self._state.get("accent"), self._accent)
             t = self._state.get("title") or "Dusk"
-            a = self._state.get("artist") or "Ничего не играет"
+            raw_a = self._state.get("artist")
+            a = self._t["idle"] if (not raw_a or raw_a in ("Ничего не играет", "Nothing playing")) else raw_a
             title_lbl.config(text=t if len(t) <= 14 else t[:13] + "…")
             artist_lbl.config(text=a if len(a) <= 17 else a[:16] + "…")
             play_btn.config(
@@ -701,6 +747,48 @@ class WindowAPI:
             self._window.hide()
             return
         self.quit_app()
+
+    def set_language(self, lang: str):
+        save_app_lang(lang)
+        return True
+
+    def restart_app(self):
+        def _restart():
+            global _INSTANCE_MUTEX
+            self.save_window_state()
+            close_discord_rpc()
+            if self._tray_widget:
+                try:
+                    self._tray_widget.stop()
+                except Exception:
+                    pass
+            if self._tray:
+                try:
+                    self._tray.stop()
+                except Exception:
+                    pass
+            if _INSTANCE_MUTEX:
+                try:
+                    ctypes.windll.kernel32.CloseHandle(_INSTANCE_MUTEX)
+                except Exception:
+                    pass
+                _INSTANCE_MUTEX = None
+
+            if getattr(sys, "frozen", False):
+                cmd = [sys.executable, "--restarting"]
+            else:
+                args = [a for a in sys.argv if a != "--restarting"]
+                cmd = [sys.executable, *args, "--restarting"]
+
+            work_dir = os.path.dirname(os.path.abspath(sys.executable)) if getattr(sys, "frozen", False) else os.getcwd()
+            try:
+                subprocess.Popen(cmd, cwd=work_dir)
+            except Exception:
+                subprocess.Popen(cmd)
+            os._exit(0)
+
+        threading.Thread(target=_restart, daemon=True).start()
+        return True
 
     def quit_app(self):
         self.save_window_state()
