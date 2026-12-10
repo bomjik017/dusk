@@ -33,7 +33,7 @@
 ## Запуск из исходников
 
 ```bash
-git clone [https://github.com/bomjik017/dusk.git](https://github.com/bomjik017/dusk.git)
+git clone [https://github.com/nightveil017/dusk.git](https://github.com/nightveil017/dusk.git)
 cd dusk
 pip install -r requirements.txt
 python desktop.py
