@@ -13,8 +13,20 @@ import uvicorn
 import webview
 import subprocess
 import socket
+import traceback
 
 from app import app, APP_DATA_DIR, resource_path, close_discord_rpc
+
+
+def ensure_stdio():
+    """В PyInstaller с console=False sys.stdout/sys.stderr равны None, что ломает uvicorn/logging."""
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+
+
+ensure_stdio()
 
 try:
     import tkinter as tk
@@ -148,19 +160,44 @@ def load_window_state() -> dict:
     return state
 
 
+ERROR_LOG_PATH = os.path.join(APP_DATA_DIR, "error.log")
+_server_error = None
+
+
 def run_server():
-    uvicorn.run(app, host=HOST, port=PORT, log_level="warning")
+    global _server_error
+    try:
+        ensure_stdio()
+        uvicorn.run(
+            app,
+            host=HOST,
+            port=PORT,
+            log_level="warning",
+            log_config=None,
+            access_log=False,
+        )
+    except Exception as e:
+        _server_error = f"{type(e).__name__}: {e}"
+        try:
+            with open(ERROR_LOG_PATH, "a", encoding="utf-8") as f:
+                f.write(f"\n--- {time.strftime('%Y-%m-%d %H:%M:%S')} ---\n")
+                f.write(traceback.format_exc())
+        except Exception:
+            pass
 
 
-def wait_for_server(timeout: float = 10.0):
+def wait_for_server(timeout: float = 10.0) -> bool:
     deadline = time.time() + timeout
     url = f"http://{HOST}:{PORT}/api/integrations"
     while time.time() < deadline:
+        if _server_error:
+            return False
         try:
             with urllib.request.urlopen(url, timeout=0.5):
-                return
+                return True
         except Exception:
             time.sleep(0.15)
+    return False
 
 
 def load_tray_image():
@@ -907,7 +944,18 @@ if __name__ == "__main__":
 
     server_thread = threading.Thread(target=run_server, daemon=True)
     server_thread.start()
-    wait_for_server()
+    if not wait_for_server():
+        msg = _server_error or "Локальный сервер Dusk не ответил вовремя."
+        try:
+            ctypes.windll.user32.MessageBoxW(
+                0,
+                f"Не удалось запустить локальный сервер Dusk:\n{msg}\n\nПодробности: {ERROR_LOG_PATH}",
+                "Dusk — Ошибка запуска",
+                0x10,
+            )
+        except Exception:
+            pass
+        sys.exit(1)
 
     win_state = load_window_state()
     window = webview.create_window(

@@ -88,6 +88,23 @@ class TestVersionAndHelpers(unittest.TestCase):
                 self.assertFalse(os.path.exists(f1))
                 self.assertTrue(os.path.exists(f2))
 
+    def test_ensure_stdio_handles_none(self):
+        orig_out, orig_err = dusk_desktop.sys.stdout, dusk_desktop.sys.stderr
+        try:
+            dusk_desktop.sys.stdout = None
+            dusk_desktop.sys.stderr = None
+            dusk_desktop.ensure_stdio()
+            self.assertIsNotNone(dusk_desktop.sys.stdout)
+            self.assertIsNotNone(dusk_desktop.sys.stderr)
+            self.assertIsInstance(dusk_desktop.sys.stdout.isatty(), bool)
+        finally:
+            if dusk_desktop.sys.stdout not in (None, orig_out):
+                dusk_desktop.sys.stdout.close()
+            if dusk_desktop.sys.stderr not in (None, orig_err):
+                dusk_desktop.sys.stderr.close()
+            dusk_desktop.sys.stdout = orig_out
+            dusk_desktop.sys.stderr = orig_err
+
 
 if __name__ == "__main__":
     unittest.main()
